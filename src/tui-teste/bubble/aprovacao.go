@@ -8,9 +8,11 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 	"tui-teste/chat"
 )
+
+// gutterRoom é o que o painel de código usa além do texto: margens e números.
+const gutterRoom = 8
 
 type review struct {
 	items                     []chat.Show
@@ -18,6 +20,7 @@ type review struct {
 	selected                  []bool
 	at, offset                int
 	details, changed, confirm bool
+	natural                   int // largura que o conteúdo pede; não muda ao andar na lista
 }
 
 func newReview(a *chat.Approval) review {
@@ -33,6 +36,9 @@ func newReview(a *chat.Approval) review {
 		}
 	}
 	r.details = len(r.items) == 1
+	for _, v := range r.items {
+		r.natural = max(r.natural, lipgloss.Width(v.Head), lipgloss.Width(tabs(v.Code))+gutterRoom, lipgloss.Width(tabs(v.Rest)))
+	}
 	return r
 }
 
@@ -122,7 +128,7 @@ func (m model) answer(key string) model {
 			r.changed = true
 		}
 	case "up", "down", "home", "end", "pgup", "pgdown", "wheelup", "wheeldown":
-		layout := m.reviewLayout()
+		layout := m.approval()
 		page := layout.page
 		by := map[string]int{"up": -1, "down": 1, "wheelup": -1, "wheeldown": 1, "pgup": -page, "pgdown": page, "home": -1 << 30, "end": 1 << 30}[key]
 		if !r.details && !r.confirm && (key == "up" || key == "down" || key == "home" || key == "end") {
@@ -151,16 +157,7 @@ func (m model) answer(key string) model {
 	return m
 }
 
-type reviewBox struct {
-	text        string
-	buttons     []*lipgloss.Layer
-	page, limit int
-}
-
-func (b *reviewBox) hit(id, face string, x, y int) {
-	b.buttons = append(b.buttons, lipgloss.NewLayer(face).ID(id).X(x+2).Y(y+1).Z(2))
-}
-
+// request é o corpo da janela: o pedido inteiro, sem cortes.
 func (m *model) request(width int) []string {
 	r := m.review
 	if r.confirm {
@@ -190,9 +187,9 @@ func (r review) row(i, width int) string {
 	case chat.Read:
 		name, style = "R Read", blue
 	case chat.Edit:
-		name, style = "± Edit", lipgloss.NewStyle().Foreground(lipgloss.Color("#c4b5fd"))
+		name, style = "± Edit", violet
 	case chat.Write:
-		name, style = "W Write", lipgloss.NewStyle().Foreground(lipgloss.Color("#fdba74"))
+		name, style = "W Write", orange
 	}
 	target := v.Head
 	if target == "" {
@@ -208,153 +205,116 @@ func (r review) row(i, width int) string {
 	if r.selected[i] {
 		check = "[✓] "
 	}
-	return ansi.Truncate(mark+check+style.Render(chat.Visible(name))+" "+tabs(target), width, "…")
+	return fit(mark+check+style.Render(plain(name))+" "+plain(target), width)
 }
 
-// Mede os botões antes de dividir a altura restante entre lista e prévia.
-// A mesma geometria serve para o desenho, o clique e a paginação.
-func (m *model) reviewLayout() reviewBox {
+// approval monta a janela. A mesma geometria serve para o desenho, o clique e a paginação.
+func (m *model) approval() overlay {
 	a, r := m.state.Approval, m.review
-	var b reviewBox
 	if m.width < 32 || m.height < 11 || len(r.items) == 0 {
-		b.text = ansi.Truncate("Enlarge the terminal · Esc to stop", max(1, m.width), "…")
-		return b
-	}
-	w := m.width - 4
-	if m.width >= 60 {
-		w -= 4
+		return overlay{text: fit("Enlarge the terminal · Esc to stop", max(1, m.width))}
 	}
 	n := len(r.items)
-	title := r.items[r.at].Title
-	if n > 1 {
-		title = fmt.Sprintf("Approval · %d/%d · %s", r.at+1, n, title)
-	}
+	w := window{Title: r.items[r.at].Title, Offset: r.offset, Keys: r.keys(a, m.locked())}
 	if r.confirm {
-		title = "Allow tools for this conversation?"
+		w.Title = "Allow tools for this conversation?"
+	} else if n > 1 {
+		w.Meta = fmt.Sprintf("%d of %d", r.at+1, n)
 	}
-	if m.locked() {
-		title = "Wait · " + title
-	}
-	lines := []string{accent.Bold(true).Render(ansi.Truncate(chat.Visible(title), w, "…"))}
 	if a.Risk {
-		lines = append(lines, red.Render(ansi.Truncate("! Action 1 · confirmation required", w, "…")))
-	}
-	type choice struct {
-		key, label string
-		style      lipgloss.Style
-	}
-	opts := []choice{}
-	switch {
-	case a.Sent:
-		opts = append(opts, choice{"", "sending…", dim})
-	case r.confirm:
-		opts = append(opts, choice{"enter", "Enter Allow", accent}, choice{"back", "⌫ Back", white})
-	case r.changed:
-		k := r.count()
-		opts = append(opts, choice{"enter", fmt.Sprintf("Enter: %d yes · %d no", k, n-k), green})
-	default:
-		label := "y Allow"
+		w.Tone = red.GetForeground()
+		w.Head = append(w.Head, red.Render("! The policy requires your confirmation"))
 		if n > 1 {
-			label = fmt.Sprintf("y Allow %d actions", n)
-		}
-		opts = append(opts, choice{"y", label, green})
-		if !a.Risk {
-			opts = append(opts, choice{"a", "a Always allow…", accent})
-		}
-		if n > 1 {
-			opts = append(opts, choice{"u", "u One by one", blue})
+			w.Head[0] = red.Render("! The policy requires your confirmation for action 1")
 		}
 	}
-	if !a.Sent {
-		no := "n Deny"
-		if n > 1 {
-			no += " all"
+	if n == 1 || r.confirm {
+		natural := w.natural(r.natural)
+		w.Body = m.request(windowWidth(m.width, natural, windowLimit) - frame)
+		return m.place(w, natural, windowLimit)
+	}
+	w.Hint = "Space select · Tab details"
+	if r.details {
+		w.Hint = "Tab list"
+	}
+	if m.width < 140 {
+		natural := w.natural(max(r.natural, 60))
+		inner := windowWidth(m.width, natural, windowLimit) - frame
+		w.Body = m.request(inner)
+		page, _ := window{Body: make([]string, m.height), Head: w.Head, Keys: w.Keys, Hint: w.Hint}.page(inner+frame, m.height)
+		if page > 1 {
+			rows, zones := r.list(min(n, max(1, page/3)), inner, len(w.Head))
+			w.Head, w.HeadZones = append(w.Head, rows...), zones
 		}
-		opts = append(opts, choice{"n", no, red})
+		return m.place(w, natural, windowLimit)
 	}
-	opts = append(opts, choice{"esc", "Esc Stop", white})
-	buttons := []string{""}
-	for _, o := range opts {
-		face := o.style.Background(lipgloss.Color("#2f3340")).Render(" " + o.label + " ")
-		i := len(buttons) - 1
-		if lipgloss.Width(buttons[i])+lipgloss.Width(face) > w {
-			buttons = append(buttons, "")
-			i++
+	// Tela larga: a lista fica ao lado. O corpo já vai cortado, porque só a prévia rola.
+	inner := m.width - 4 - frame
+	left := inner / 3
+	body := m.request(inner - left - 3)
+	page, _ := window{Body: make([]string, m.height), Head: w.Head, Keys: w.Keys, Hint: w.Hint}.page(inner+frame, m.height)
+	rows, zones := r.list(min(n, page), left, 0)
+	show := min(len(body), page)
+	from := max(0, min(r.offset, len(body)-show))
+	if show < len(body) {
+		w.Hint = fmt.Sprintf("Lines %d–%d of %d · PgUp/PgDn · %s", from+1, from+show, len(body), w.Hint)
+	}
+	for i := 0; i < max(len(rows), show); i++ {
+		line := strings.Repeat(" ", left)
+		if i < len(rows) {
+			line = rows[i] + strings.Repeat(" ", max(0, left-lipgloss.Width(rows[i])))
 		}
-		if o.key != "" {
-			b.hit(o.key, face, lipgloss.Width(buttons[i]), i)
+		line += faded.Render(" │ ")
+		if i < show {
+			line += body[from+i]
 		}
-		buttons[i] += face + " "
+		w.Body = append(w.Body, line)
 	}
-	budget := m.height - 2 - len(lines) - len(buttons) - 1
-	side := m.width >= 140 && n > 1 && !r.confirm
-	lw, dw := w, w
-	list := 0
-	if n > 1 && !r.confirm {
-		list = min(n, max(1, budget/3))
-		if side {
-			lw = w / 3
-			dw = w - lw - 2
-			list = min(n, budget)
-		} else if budget < 2 {
-			list = 0
-		}
-	}
-	body := m.request(dw)
-	b.page = max(1, budget)
-	if !side {
-		b.page = max(1, budget-list)
-	}
-	b.page = min(len(body), b.page)
-	b.limit = len(body) - b.page
-	start := min(r.offset, b.limit)
-	detail := body[start : start+b.page]
-	height := list + b.page
-	if side {
-		height = max(list, b.page)
-	}
-	from := max(0, min(r.at-list/2, n-list))
-	for i := 0; i < height; i++ {
-		line := ""
-		if i < list {
-			line = r.row(from+i, lw)
-			b.hit(fmt.Sprintf("check:%d", from+i), ansi.Cut(line, 0, 6), 0, len(lines))
-			b.hit(fmt.Sprintf("row:%d", from+i), ansi.Cut(line, 6, lw), 6, len(lines))
-		}
-		if side {
-			line += strings.Repeat(" ", max(0, lw-lipgloss.Width(line))) + "│ "
-			if i < len(detail) {
-				line += detail[i]
-			}
-		} else if i >= list {
-			line = detail[i-list]
-		}
-		lines = append(lines, line)
-	}
-	hint := "↑↓ details · PgUp/PgDn"
-	if !r.details && !r.confirm {
-		hint = "↑↓ list · Space select · Tab details"
-	} else if n > 1 && !r.confirm {
-		hint = "↑↓ details · Tab list"
-	}
-	if b.limit > 0 {
-		hint = fmt.Sprintf("%d–%d/%d · ", start+1, start+b.page, len(body)) + hint
-	}
-	lines = append(lines, dim.Render(ansi.Truncate(hint, w, "…")))
-	for _, button := range b.buttons {
-		if !strings.Contains(button.GetID(), ":") {
-			button.Y(button.GetY() + len(lines))
-		}
-	}
-	for _, row := range buttons {
-		lines = append(lines, strings.TrimSuffix(row, " "))
-	}
-	b.text = card.Width(w + 4).Render(strings.Join(lines, "\n"))
-	return b
+	w.Offset, w.BodyZones = 0, zones
+	o := m.place(w, inner, m.width)
+	o.page, o.limit = show, len(body)-show
+	return o
 }
 
-func (m *model) approve() *lipgloss.Compositor {
-	b := m.reviewLayout()
-	window := lipgloss.NewLayer(b.text).ID("window").Z(1).X(max(0, (m.width-lipgloss.Width(b.text))/2)).Y(max(0, (m.height-lipgloss.Height(b.text))/2)).AddLayers(b.buttons...)
-	return lipgloss.NewCompositor(lipgloss.NewLayer(faded.Render(ansi.Strip(m.page()))), window)
+// list são as linhas da leva em volta da escolhida, com a caixa e o nome clicáveis.
+func (r review) list(size, width, top int) (rows []string, zones []zone) {
+	from := max(0, min(r.at-size/2, len(r.items)-size))
+	for i := from; i < from+size; i++ {
+		zones = append(zones, zone{fmt.Sprintf("check:%d", i), 0, top + i - from, 6}, zone{fmt.Sprintf("row:%d", i), 6, top + i - from, width - 6})
+		rows = append(rows, r.row(i, width))
+	}
+	return rows, zones
+}
+
+func (r review) keys(a *chat.Approval, locked bool) []key {
+	n, k := len(r.items), r.count()
+	all := ""
+	if n > 1 {
+		all = " all"
+	}
+	var out []key
+	switch {
+	case a.Sent:
+		return []key{{Label: "Sending…", Off: true}, {ID: "esc", Key: "Esc", Label: "Stop"}}
+	case r.confirm:
+		out = []key{{ID: "enter", Key: "Enter", Label: "Allow"}, {ID: "back", Key: "⌫", Label: "Back"}}
+	case r.changed:
+		out = []key{{ID: "enter", Key: "Enter", Label: fmt.Sprintf("Allow %d, deny %d", k, n-k)}}
+	default:
+		out = []key{{ID: "y", Key: "y", Label: "Allow"}}
+		if n > 1 {
+			out[0].Label = fmt.Sprintf("Allow %d actions", n)
+		}
+		if !a.Risk {
+			out = append(out, key{ID: "a", Key: "a", Label: "Always allow…"})
+		}
+		if n > 1 {
+			out = append(out, key{ID: "u", Key: "u", Label: "One by one"})
+		}
+	}
+	out = append(out, key{ID: "n", Key: "n", Label: "Deny" + all})
+	for i := range out { // apagadas durante a proteção contra tecla acidental
+		out[i].Off = locked
+	}
+	return append(out, key{ID: "esc", Key: "Esc", Label: "Stop"})
 }

@@ -23,11 +23,11 @@ func sampleReview(w, h int) model {
 }
 
 func TestReviewSizes(t *testing.T) {
-	for _, size := range [][2]int{{40, 12}, {80, 24}, {110, 30}, {160, 50}} {
+	for _, size := range sizes {
 		m := sampleReview(size[0], size[1])
 		for _, key := range []string{"", "pgdown", "down", "space", "end", "tab", "home"} {
 			m = m.answer(key)
-			b := m.reviewLayout()
+			b := m.approval()
 			if lipgloss.Width(b.text) > m.width || lipgloss.Height(b.text) > m.height {
 				t.Fatalf("%v %s: %dx%d\n%s", size, key, lipgloss.Width(b.text), lipgloss.Height(b.text), ansi.Strip(b.text))
 			}
@@ -37,13 +37,12 @@ func TestReviewSizes(t *testing.T) {
 			if key == "down" && (m.review.at != 1 || m.review.offset != 0) {
 				t.Fatal("não mudou de ação")
 			}
-			if key == "end" && (!strings.Contains(ansi.Strip(b.text), "19 yes · 1 no") || m.review.at != 19 || m.review.selected[1]) {
+			if key == "end" && (!strings.Contains(ansi.Strip(b.text), "Allow 19, deny 1") || m.review.at != 19 || m.review.selected[1]) {
 				t.Fatal(ansi.Strip(b.text))
 			}
-			for _, l := range b.buttons {
-				x, y := (m.width-lipgloss.Width(b.text))/2+l.GetX(), (m.height-lipgloss.Height(b.text))/2+l.GetY()
-				if got := m.approve().Hit(x, y).ID(); got != l.GetID() {
-					t.Fatalf("%v %q fora da posição: %q", size, l.GetID(), got)
+			for _, z := range b.zones {
+				if got := b.hit(b.x+z.X, b.y+z.Y); got != z.ID {
+					t.Fatalf("%v %q fora da posição: %q", size, z.ID, got)
 				}
 			}
 		}
@@ -54,11 +53,10 @@ func TestDecisionGuard(t *testing.T) {
 	m := sampleReview(80, 24)
 	a := m.state.Approval
 	a.Shown = time.Now().Add(time.Minute)
-	b := m.reviewLayout()
-	for _, l := range b.buttons {
-		if l.GetID() == "y" {
-			x, y := (m.width-lipgloss.Width(b.text))/2+l.GetX(), (m.height-lipgloss.Height(b.text))/2+l.GetY()
-			m.click(x, y)
+	b := m.approval()
+	for _, z := range b.zones {
+		if z.ID == "y" {
+			m.click(b.x+z.X, b.y+z.Y)
 		}
 	}
 	m = m.answer("y")
@@ -72,14 +70,14 @@ func TestDecisionGuard(t *testing.T) {
 		t.Fatal("repetição ou colagem autorizou")
 	}
 	m = m.answer("a")
-	if !m.review.confirm || a.Sent || !strings.Contains(ansi.Strip(m.reviewLayout().text), "Bash, Read") {
+	if !m.review.confirm || a.Sent || !strings.Contains(ansi.Strip(m.approval().text), "Bash, Read") {
 		t.Fatal("faltou confirmar o escopo")
 	}
 	m = m.answer("backspace")
 	a.Risk = true
 	a.Shown = time.Time{}
 	m = m.answer("a")
-	if m.review.confirm || strings.Contains(ansi.Strip(m.reviewLayout().text), "Always allow") {
+	if m.review.confirm || strings.Contains(ansi.Strip(m.approval().text), "Always allow") {
 		t.Fatal("liberação em pedido de risco")
 	}
 }

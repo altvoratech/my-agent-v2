@@ -23,19 +23,6 @@ import (
 	"tui-teste/chat"
 )
 
-var (
-	dim    = lipgloss.NewStyle().Foreground(lipgloss.Color("#7a7f94"))
-	faded  = lipgloss.NewStyle().Foreground(lipgloss.Color("#4a4e5e"))
-	accent = lipgloss.NewStyle().Foreground(lipgloss.Color("#fbbf24"))
-	green  = lipgloss.NewStyle().Foreground(lipgloss.Color("#86efac"))
-	red    = lipgloss.NewStyle().Foreground(lipgloss.Color("#f87171"))
-	blue   = lipgloss.NewStyle().Foreground(lipgloss.Color("#7dd3fc"))
-	white  = lipgloss.NewStyle().Foreground(lipgloss.Color("#d5d9e6"))
-	field  = lipgloss.Color("#212228") // fundo do campo de texto
-	user   = lipgloss.NewStyle().Border(lipgloss.ThickBorder(), false, false, false, true).BorderForeground(blue.GetForeground()).Background(lipgloss.Color("#18191e")).Padding(1)
-	card   = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("#fbbf24")).Padding(0, 1)
-)
-
 type (
 	received chat.Event
 	redraw   struct{}
@@ -113,7 +100,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.state.Approval.Open() && !wasOpen {
 			m.layout()
-			m.reviewLayout() // aquece o cache antes dos quadros de espera
+			m.approval() // aquece o cache antes dos quadros de espera
 		}
 		if !m.drawn { // junta os pedaços que chegam colados
 			m.drawn = true
@@ -266,17 +253,20 @@ func (m model) after(clear, quit bool) (tea.Model, tea.Cmd) {
 
 func (m model) click(x, y int) (tea.Model, tea.Cmd) {
 	if m.state.Picking {
-		switch id := m.compose().Hit(x, y).ID(); id {
+		switch id := m.picker().hit(x, y); id {
 		case "window":
-		case "": // fora da janela
+		case "", "esc": // fora da janela
 			m.state.Picking = false
+			m.filter.Reset()
+		case "enter":
+			return m.after(m.chat.Enter(&m.state, m.query()))
 		default:
-			return m.after(m.chat.Choose(&m.state, id))
+			return m.after(m.chat.Choose(&m.state, strings.TrimPrefix(id, "pick:")))
 		}
 		return m, nil
 	}
 	if m.state.Approval.Open() { // clicar fora não responde
-		return m.answer(m.approve().Hit(x, y).ID()), nil
+		return m.answer(m.approval().hit(x, y)), nil
 	}
 	first := m.height - lipgloss.Height(m.footer()) + 1
 	if rows := m.menu(); y >= first && y < first+len(rows) {
@@ -461,9 +451,9 @@ func (m *model) footer() string {
 		rows = append(rows, lipgloss.NewStyle().MaxWidth(m.width-4).Render(names.Render(style.Render(mark+it.Value))+dim.Render(it.Hint)))
 	}
 	if len(rows) > 0 {
-		parts = append(parts, card.BorderForeground(lipgloss.Color("#555555")).Width(m.width).Render(strings.Join(rows, "\n")))
+		parts = append(parts, card.BorderForeground(faded.GetForeground()).Width(m.width).Render(strings.Join(rows, "\n")))
 	}
-	info := white.Background(field).Bold(true).Render(m.chat.Label()) + dim.Background(field).Render(" "+m.chat.Provider())
+	info := white.Background(field).Bold(true).Render(plain(m.chat.Label())) + dim.Background(field).Render(" "+m.chat.Provider())
 	if level := m.chat.Thinking(); level != "" {
 		info += dim.Background(field).Render(" · ") + accent.Background(field).Render(level)
 	}
@@ -498,42 +488,43 @@ func (m *model) footer() string {
 
 func (m *model) page() string { return m.header() + "\n" + m.view.View() + "\n" + m.footer() }
 
-// compose põe a janela do seletor por cima da conversa, que fica apagada.
-func (m *model) compose() *lipgloss.Compositor {
-	inner := min(64, m.width-4) - 4
-	lines := []string{accent.Bold(true).Render(map[string]string{"": "Models", "thinking": "Thinking"}[m.state.Picker]), "", dim.Render("Filter: ") + m.filter.View(), ""}
-	rows := []*lipgloss.Layer{}
+// picker é a janela de modelos e de níveis de raciocínio.
+func (m *model) picker() overlay {
+	w := window{Title: map[string]string{"": "Models", "thinking": "Thinking"}[m.state.Picker], Meta: m.chat.Position(&m.state, m.query()),
+		Head: []string{dim.Render("Filter: ") + m.filter.View()}, Keys: []key{{ID: "enter", Key: "Enter", Label: "Select"}, {ID: "esc", Key: "Esc", Label: "Close"}}, Hint: "↑↓ or click"}
+	inner := windowWidth(m.width, pickerLimit, pickerLimit) - frame
+	at := 0
 	for _, it := range m.menu() {
 		if it.Header != "" {
-			lines = append(lines, dim.Render(xansi.Truncate(it.Header, inner, "…")))
+			w.Body = append(w.Body, dim.Render(fit(plain(it.Header), inner)))
 		}
-		mark, style := "   ", lipgloss.NewStyle()
+		mark, style := "   ", white
 		if it.Current {
 			mark = " ● "
 		}
 		if it.On {
-			mark, style = "›"+mark[1:], accent
+			mark, style, at = "›"+mark[1:], accent, len(w.Body)
 		}
-		row := style.Width(inner).Render(xansi.Truncate(mark+it.Label, inner, "…"))
-		rows = append(rows, lipgloss.NewLayer(row).ID(it.Value).X(2).Y(len(lines)+1).Z(2))
-		lines = append(lines, row)
+		hint := fit(plain(it.Hint), inner/2)
+		name := fit(mark+plain(it.Label), inner-lipgloss.Width(hint)-1)
+		w.BodyZones = append(w.BodyZones, zone{"pick:" + it.Value, 0, len(w.Body), inner})
+		w.Body = append(w.Body, style.Render(name)+strings.Repeat(" ", max(1, inner-lipgloss.Width(name)-lipgloss.Width(hint)))+dim.Render(hint))
 	}
-	if len(rows) == 0 {
-		lines = append(lines, dim.Render("no matches"))
+	if len(w.Body) == 0 {
+		w.Body = []string{dim.Render("no matches")}
 	}
-	lines = append(lines, "", dim.Render(xansi.Truncate(m.chat.Position(&m.state, m.query())+" · ↑↓ or click · Enter select · Esc close", inner, "…")))
-	box := card.Width(inner + 4).Render(strings.Join(lines, "\n"))
-	window := lipgloss.NewLayer(box).ID("window").Z(1).X((m.width - lipgloss.Width(box)) / 2).Y(max(0, (m.height-lipgloss.Height(box))/2)).AddLayers(rows...)
-	return lipgloss.NewCompositor(lipgloss.NewLayer(faded.Render(xansi.Strip(m.page()))), window)
+	page, _ := w.page(inner+frame, m.height)
+	w.Offset = max(0, at-page+1) // a linha escolhida nunca sai da janela
+	return m.place(w, pickerLimit, pickerLimit)
 }
 
 func (m model) View() tea.View {
 	if m.width > 0 && m.wheel == 0 { // com giros na fila, a tela não mudou ainda
 		*m.shown = m.page()
 		if m.state.Picking { // camadas custam caro; só com a janela aberta
-			*m.shown = m.compose().Render()
+			*m.shown = m.over(m.picker())
 		} else if m.state.Approval.Open() {
-			*m.shown = m.approve().Render()
+			*m.shown = m.over(m.approval())
 		}
 	}
 	v := tea.NewView(*m.shown)

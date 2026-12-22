@@ -188,7 +188,7 @@ func (c *Client) join() { c.send(map[string]any{"type": "subscribe"}, nil) }
 func (c *Client) say(s *State, text string) {
 	s.saying, s.had = text, 0
 	for _, m := range s.Messages {
-		if m.Role == "user" && m.Text == text {
+		if m.Role == "user" && m.Text == Visible(text) {
 			s.had++
 		}
 	}
@@ -266,7 +266,7 @@ func (c *Client) Apply(s *State, raw []byte) {
 				s.plan(t.Input)
 				continue
 			}
-			x := Message{ID: m.ID, Role: m.Role, Text: m.Content}
+			x := Message{ID: m.ID, Role: m.Role, Text: Visible(m.Content)}
 			if m.Role == "tester" {
 				s.note("Tester")
 				x.Role = "assistant"
@@ -293,7 +293,7 @@ func (c *Client) Apply(s *State, raw []byte) {
 		}
 	case "user_message":
 		s.Busy, s.saying, s.Started = true, "", time.Now()
-		s.Messages = append(s.Messages, Message{Role: "user", Text: e.Content})
+		s.Messages = append(s.Messages, Message{Role: "user", Text: Visible(e.Content)})
 	case "assistant_start", "thinking_start":
 		s.Approval = nil // se o modelo voltou a falar, o pedido expirou ou foi respondido em outra tela
 		s.Messages = append(s.Messages, Message{ID: e.ID, Role: role, Live: true})
@@ -315,7 +315,7 @@ func (c *Client) Apply(s *State, raw []byte) {
 		s.Messages[at] = msg
 	case "assistant_delta", "thinking_delta", "tester_delta", "assistant_end", "thinking_end", "tester_end":
 		if m := s.find(e.ID); m != nil {
-			m.Text += e.Text
+			m.Text += Visible(e.Text)
 			m.Live = step == "delta"
 		}
 	case "tool_use":
