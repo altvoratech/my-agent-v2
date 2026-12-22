@@ -28,6 +28,11 @@ sources-*/
 # Os .md indexados (docs de terceiros, já embedados) ficam fora do git.
 sources/*.md
 
+# conversas exportadas e páginas baixadas para consulta: ficam só na máquina
+/session-*.html
+/????????-????-????-????-????????????.json
+.firecrawl/
+
 # IDE — JetBrains (WebStorm). Config local de máquina, não do projeto.
 .idea/
 # zread — wiki gerada pela CLI a partir do código; artefato regenerável.
