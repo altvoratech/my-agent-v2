@@ -19,8 +19,8 @@ No TUI:
 
 - **Tema Nord:** o cinza dos textos de apoio quase some no fundo dos diálogos (`tui/theme.ts`). Conferir
   os outros temas junto.
-- **Ideias do TUI do pi que faltam:** marcar o custo como assinatura, expandir o resultado da ferramenta e
-  agrupar leituras seguidas. Várias linhas, `@` e busca aproximada já vieram.
+- **Ideias do TUI do pi que faltam:** agrupar leituras seguidas, abrir a mensagem no editor da pessoa e
+  avisar o terminal quando o agente espera resposta.
 - **Reconexão com o Express:** ele não informa se há turno em andamento, então o TUI pode mostrar "pronto"
   até chegar o próximo evento.
 
