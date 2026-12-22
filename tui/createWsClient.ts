@@ -4,12 +4,15 @@ import { onCleanup } from "solid-js"
 const WS_URL = "ws://localhost:3001/ws"
 const BASE = "http://localhost:3001"
 
+import { parseTool, type ToolCall } from "./toolLine"
+
 export type UIMessage = {
   id: string
   role: "user" | "assistant" | "thinking" | "tool" | "tester" | "system"
   content: string
   streaming: boolean
   duration?: number    // duração do thinking em ms (só nos blocos role="thinking")
+  tool?: ToolCall      // só nos blocos role="tool"
   agentName?: string   // nome de exibição do agente (ex: "Ciel"); null = legado
 }
 
@@ -114,6 +117,7 @@ export function createWsClient(chatId: string) {
           content: m.content,
           streaming: false,
           agentName: m.agentName ?? undefined,
+          tool: m.role === "tool" ? (msg.tools?.[m.id] ?? parseTool(m.content)) : undefined,
         })))
         // o my-agent-server avisa se há turno em andamento; o Express não manda o campo
         setStore({ connection: "ready", status: msg.busy ? "streaming" : "idle" })
@@ -195,14 +199,24 @@ export function createWsClient(chatId: string) {
             role: "tool",
             content: `${msg.toolName}(${JSON.stringify(msg.toolInput ?? {}).slice(0, 100)})`,
             streaming: false,
+            // tracked: o servidor vai avisar quando a ferramenta terminar (o Express não avisa)
+            tool: { name: msg.toolName, input: msg.toolInput ?? {}, running: !!msg.tracked },
           },
         ])
+        break
+
+      case "tool_result":
+        setStore(produce((s) => {
+          const t = s.messages.find((m) => m.id === msg.toolId)?.tool
+          if (t) Object.assign(t, { running: false, ok: msg.ok, ms: msg.ms, error: msg.error })
+        }))
         break
 
       case "approval_request":
         setStore("status", "streaming")
         // tool marcada como "sempre" -> auto-aprova sem mostrar o card
-        if (alwaysApprove.has(msg.tool)) {
+        // (risk: a política pediu esta confirmação; o "sempre" não vale para ela)
+        if (alwaysApprove.has(msg.tool) && !msg.risk) {
           send({ type: "approval", chatId, id: msg.id, approved: true })
         } else {
           setStore("pendingApproval", { id: msg.id, tool: msg.tool, input: msg.input })
@@ -216,6 +230,8 @@ export function createWsClient(chatId: string) {
       case "result":
         setStore(produce((s) => {
           s.status = "idle"
+          s.pendingApproval = null
+          s.pendingQuestion = null
           s.lastResult = {
             cost: msg.cost,
             inputTokens: msg.inputTokens,
@@ -248,6 +264,12 @@ export function createWsClient(chatId: string) {
           ...msgs,
           { id: msg.id, role: "tester", content: "", streaming: true },
         ])
+        // No my-agent-server o Tester ocupa a vez (e Ctrl+C o para); no Express corre ao lado.
+        if (msg.turn) setStore("status", "streaming")
+        break
+
+      case "tester_tool":
+        showToast(`$ ${String(msg.command ?? "").slice(0, 60)}`)
         break
 
       case "tester_delta":
@@ -330,8 +352,8 @@ export function createWsClient(chatId: string) {
 
   const stopAgent = () => send({ type: "stop", chatId })
 
-  const sendCommand = (name: "compact" | "test", args?: string, cwd?: string) =>
-    send({ type: "command", chatId, name, args, cwd })
+  const sendCommand = (name: "compact" | "test", args?: string, cwd?: string, model?: string) =>
+    send({ type: "command", chatId, name, args, cwd, model })
 
   // Resumo da conversa em HTML (só o my-agent-server tem).
   const saveDigest = async () => {

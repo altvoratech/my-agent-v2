@@ -1,4 +1,5 @@
 import { createSignal, createEffect, onCleanup, For, Show } from "solid-js"
+import { describeTool, duration } from "../toolLine"
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/solid"
 import type { ScrollBoxRenderable, InputRenderable } from "@opentui/core"
 import { createWsClient } from "../createWsClient"
@@ -98,29 +99,72 @@ function MessageItem(props: { msg: UIMessage; spinner: string; showThinking: boo
   )
 }
 
+// Uma linha por ferramenta; as seguidas ficam juntas, sem espaço entre elas.
+function ToolItem(props: { msg: UIMessage; spinner: string; cwd: string; last: boolean }) {
+  const call = () => props.msg.tool!
+  const line = () => describeTool(call(), props.cwd)
+  const failed = () => call().ok === false
+  const meta = () => [line().meta, duration(call().ms)].filter(Boolean).join(" · ")
+  return (
+    <box
+      flexDirection="column"
+      flexShrink={0}
+      marginBottom={props.last ? 1 : 0}
+      paddingLeft={1}
+      border={["left"]}
+      borderColor={failed() ? COLOR.system : COLOR.tool}
+    >
+      <box flexDirection="row" gap={1} height={1} width="100%">
+        <text flexShrink={0} fg={failed() ? COLOR.system : call().ok ? COLOR.assistant : COLOR.dim}>
+          {call().running ? props.spinner : failed() ? "✗" : call().ok ? "✓" : "·"}
+        </text>
+        <text flexShrink={0} fg={COLOR.tool}>
+          <b>{line().verb}</b>
+        </text>
+        <box flexGrow={1} flexBasis={0} maxWidth={line().target.length} height={1} overflow="hidden">
+          <text height={1} wrapMode="none" fg={COLOR.text}>{line().target}</text>
+        </box>
+        <text flexShrink={0} fg={COLOR.dim}>{meta()}</text>
+      </box>
+      <Show when={failed() && call().error}>
+        <box paddingLeft={2}>
+          <text wrapMode="word" fg={COLOR.system}>{call().error}</text>
+        </box>
+      </Show>
+    </box>
+  )
+}
+
 // Painel de tarefas: renderiza o plano multi-step do agente (tool nativa TodoWrite)
 // ao vivo, encostado acima do input. Concluídas esmaecem; a em andamento destaca.
 const TASKS_MAX = 6
 function TaskPanel(props: { todos: Todo[] }) {
+  const dims = useTerminalDimensions()
   const done = () => props.todos.filter((t) => t.status === "completed").length
+  // Janela baixa mostra menos linhas, a partir da primeira que falta fazer.
+  const rows = () => Math.max(1, Math.min(TASKS_MAX, dims().height - 18))
+  const from = () => {
+    const open = props.todos.findIndex((t) => t.status !== "completed")
+    return Math.max(0, Math.min(open < 0 ? 0 : open, props.todos.length - rows()))
+  }
   const icon = (s: Todo["status"]) => (s === "completed" ? "☑" : s === "in_progress" ? "◐" : "☐")
   const color = (s: Todo["status"]) =>
     s === "completed" ? COLOR.assistant : s === "in_progress" ? COLOR.user : COLOR.muted
   const text = (t: Todo) => (t.status === "in_progress" && t.activeForm ? t.activeForm : t.content)
   return (
-    <box flexDirection="column" paddingX={1} border={["top"]} borderColor={COLOR.border} backgroundColor={COLOR.surface}>
-      <text fg={COLOR.dim}>
+    <box flexDirection="column" flexShrink={0} paddingX={1} border={["top"]} borderColor={COLOR.border} backgroundColor={COLOR.surface}>
+      <text fg={COLOR.dim} height={1}>
         <b>Tarefas</b> · {done()}/{props.todos.length}
       </text>
-      <For each={props.todos.slice(0, TASKS_MAX)}>
+      <For each={props.todos.slice(from(), from() + rows())}>
         {(t) => (
-          <text fg={color(t.status)} opacity={t.status === "completed" ? 0.6 : 1} wrapMode="word">
+          <text fg={color(t.status)} opacity={t.status === "completed" ? 0.6 : 1} height={1}>
             {icon(t.status)} {text(t)}
           </text>
         )}
       </For>
-      <Show when={props.todos.length > TASKS_MAX}>
-        <text fg={COLOR.dim}>  … +{props.todos.length - TASKS_MAX}</text>
+      <Show when={props.todos.length > rows()}>
+        <text fg={COLOR.dim} height={1}>  … +{props.todos.length - rows()}</text>
       </Show>
     </box>
   )
@@ -213,6 +257,8 @@ function ApprovalCard(props: {
   const dims = useTerminalDimensions()
 
   useKeyboard((k) => {
+    // Responder devolve o foco ao input; sem isto a mesma tecla ("y") cairia nele.
+    if (["y", "n", "a", "return", "escape"].includes(k.name)) k.preventDefault()
     if (k.name === "y" || k.name === "return") props.onRespond(props.approval.id, true)
     else if (k.name === "n" || k.name === "escape") props.onRespond(props.approval.id, false)
     else if (k.name === "a") props.onAlways(props.approval.id, props.approval.tool)
@@ -223,6 +269,13 @@ function ApprovalCard(props: {
   // O cartão não encolhe; em janela baixa ele mostra menos linhas e diz quantas faltam.
   const diffMax = () => Math.max(1, Math.min(DIFF_MAX, Math.floor((dims().height - 15) / 2)))
   const argMax = () => Math.max(1, Math.min(APPROVAL_MAX, dims().height - 14))
+  // Quebrado à mão para contar as linhas de verdade e não empurrar os botões para fora.
+  const commandLines = () => {
+    const width = Math.max(20, dims().width - 8)
+    return String(input().command ?? "").trim().split("\n")
+      .flatMap((l) => l.match(new RegExp(`.{1,${width}}`, "gu")) ?? [""])
+  }
+  const commandMax = () => Math.max(1, dims().height - 15)
   const verb = () => APPROVAL_VERB[tool()] ?? `Usar ${tool()}`
 
   const isFile = () => tool() === "Write" || tool() === "Edit" || tool() === "MultiEdit"
@@ -265,12 +318,17 @@ function ApprovalCard(props: {
         <text fg={COLOR.dim}>{tool()}</text>
       </box>
 
-      {/* Bash: o comando inteiro, com quebra de linha (vê tudo) */}
+      {/* Bash: o comando inteiro, com quebra de linha; o que não couber é avisado */}
       <Show when={tool() === "Bash"}>
         <box marginTop={1}>
-          <text fg={COLOR.text} wrapMode="word">
-            {String(input().command ?? "")}
-          </text>
+          <For each={commandLines().slice(0, commandMax())}>
+            {(ln) => <text fg={COLOR.text} height={1}>{ln || " "}</text>}
+          </For>
+          <Show when={commandLines().length > commandMax()}>
+            <text fg={COLOR.system} height={1}>
+              <b>… +{commandLines().length - commandMax()} linhas do comando não cabem aqui</b>
+            </text>
+          </Show>
         </box>
       </Show>
 
@@ -357,35 +415,64 @@ function ApprovalCard(props: {
   )
 }
 
+const OUTRA = "Escrever outra resposta"
+
+// Uma pergunta por vez; as respostas só vão quando a última for respondida ou pulada.
 function AskCard(props: {
   question: {
     id: string
-    questions: Array<{ question: string; header: string; options?: Array<{ label: string }> }>
+    questions: Array<{
+      question: string
+      header?: string
+      options?: Array<{ label: string; description?: string }>
+    }>
   }
   onRespond: (id: string, answers: Record<string, string>) => void
 }) {
-  const q = () => props.question.questions[0]
-  const [inputVal, setInputVal] = createSignal("")
+  const [step, setStep] = createSignal(0)
   const [optIdx, setOptIdx] = createSignal(0)
-  const hasOptions = () => (q()?.options?.length ?? 0) > 0
+  const [writing, setWriting] = createSignal(false)
+  const answers: Record<string, string> = {}
+  const total = () => props.question.questions.length
+  const q = () => props.question.questions[step()]
+  const options = () => q()?.options ?? []
+  const typing = () => writing() || options().length === 0
+  let field: InputRenderable | undefined
+  const dims = useTerminalDimensions()
+  // Lista maior que a janela vira uma fatia que acompanha a seleção.
+  const items = (): Array<{ label: string; description?: string }> => [...options(), { label: OUTRA }]
+  const rows = () => Math.max(1, Math.min(items().length, dims().height - 13))
+  const from = () => Math.max(0, Math.min(optIdx() - rows() + 1, items().length - rows()))
 
-  const submit = (value: string) => {
-    if (!value.trim()) return
-    props.onRespond(props.question.id, { [q().question]: value })
+  const next = (value?: string) => {
+    if (value) answers[q().question] = value
+    if (step() + 1 >= total()) return props.onRespond(props.question.id, answers)
+    if (field) field.value = ""
+    setOptIdx(0)
+    setWriting(false)
+    setStep((i) => i + 1)
   }
 
   useKeyboard((k) => {
-    if (hasOptions()) {
-      if (k.name === "up") setOptIdx((i) => Math.max(0, i - 1))
-      if (k.name === "down")
-        setOptIdx((i) => Math.min((q().options?.length ?? 1) - 1, i + 1))
-      if (k.name === "return") submit(q().options?.[optIdx()]?.label ?? "")
+    if (k.name === "escape") {
+      if (writing()) return setWriting(false)
+      return next()
+    }
+    if (typing()) return
+    if (k.name === "up") setOptIdx((i) => Math.max(0, i - 1))
+    if (k.name === "down") setOptIdx((i) => Math.min(options().length, i + 1))
+    if (k.name === "return") {
+      // Sem isto, o mesmo Enter chegaria ao campo que acabou de abrir.
+      k.preventDefault()
+      if (optIdx() === options().length) setWriting(true)
+      else next(options()[optIdx()].label)
     }
   })
 
   return (
     <box
       flexDirection="column"
+      flexShrink={0}
       borderStyle="rounded"
       borderColor={COLOR.accent}
       backgroundColor={COLOR.surface}
@@ -393,34 +480,37 @@ function AskCard(props: {
       marginX={1}
       gap={0}
     >
-      <text fg={COLOR.accent}>
-        <b>? {q()?.question}</b>
+      <text fg={COLOR.accent} wrapMode="word">
+        <b>{`? ${total() > 1 ? `(${step() + 1}/${total()}) ` : ""}${q()?.question}`}</b>
       </text>
       <Show
-        when={hasOptions()}
+        when={!typing()}
         fallback={
-          <box flexDirection="row" gap={1}>
+          <box flexDirection="row" gap={1} height={1}>
             <text fg={COLOR.muted}>›</text>
             <input
-              onInput={(v: string) => setInputVal(v)}
-              onSubmit={(v: string) => submit(v)}
+              ref={(r: InputRenderable) => (field = r)}
+              flexGrow={1}
+              onSubmit={((v: string) => v.trim() && next(v.trim())) as any}
               focused={true}
               placeholder="resposta..."
             />
           </box>
         }
       >
-        <For each={q()?.options ?? []}>
+        <For each={items().slice(from(), from() + rows())}>
           {(opt, i) => (
-            <text fg={i() === optIdx() ? COLOR.accent : COLOR.text}>
-              <Show when={i() === optIdx()} fallback={`  ${opt.label}`}>
-                <b>▸ {opt.label}</b>
-              </Show>
+            <text fg={from() + i() === optIdx() ? COLOR.accent : COLOR.text} height={1}>
+              {`${from() + i() === optIdx() ? "▸" : " "} ${opt.label}${opt.description ? ` — ${opt.description}` : ""}`}
             </text>
           )}
         </For>
-        <text fg={COLOR.dim} marginTop={1}>↑↓ navegar · Enter selecionar</text>
       </Show>
+      <text fg={COLOR.dim} height={1}>
+        {typing()
+          ? `Enter envia · Esc ${writing() ? "volta" : "pula"}`
+          : "↑↓ navegar · Enter escolher · Esc pula"}
+      </text>
     </box>
   )
 }
@@ -581,7 +671,7 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
         void saveDigest()
         break
       case "test":
-        sendCommand("test", undefined, undefined)
+        sendCommand("test", undefined, props.cwd, model() || undefined)
         showToast("Rodando tester...", "info")
         break
       case "thinking":
@@ -640,7 +730,9 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
   useKeyboard((k) => {
     // Card pendente (aprovação/pergunta) ou dialog: eles são donos do teclado.
     // Sem isso, ESC/Ctrl+M/etc vazariam e derrubariam a aprovação em andamento.
-    if (dialog() || store.pendingApproval || store.pendingQuestion) return
+    // Só o Ctrl+C passa pelo card: uma pergunta não expira, e parar é a saída.
+    const card = store.pendingApproval || store.pendingQuestion
+    if (dialog() || (card && !(k.ctrl && k.name === "c"))) return
 
     if (k.ctrl && k.name === "c") {
       // Se o servidor não confirmar a parada, um segundo Ctrl+C ainda consegue sair.
@@ -762,7 +854,16 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
       <box flexDirection="row" flexGrow={1} flexShrink={1} minHeight={0}>
         <scrollbox ref={(r: any) => (scroll = r)} stickyScroll={true} stickyStart="bottom" flexGrow={1}>
           <box height={1} />
-          <For each={store.messages}>{(msg) => <MessageItem msg={msg} spinner={spinner()} showThinking={showThinking()} />}</For>
+          <For each={store.messages}>
+            {(msg, i) => (
+              <Show
+                when={msg.tool}
+                fallback={<MessageItem msg={msg} spinner={spinner()} showThinking={showThinking()} />}
+              >
+                <ToolItem msg={msg} spinner={spinner()} cwd={props.cwd} last={!store.messages[i() + 1]?.tool} />
+              </Show>
+            )}
+          </For>
           <Show when={store.messages.length === 0}>
             <box paddingLeft={2} paddingTop={1}>
               <text fg={COLOR.dim}>Nenhuma mensagem ainda. Ctrl+P abre o menu de comandos.</text>
@@ -776,7 +877,7 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
       </box>
 
       {/* Painel de tarefas (plano TodoWrite do agente) */}
-      <Show when={store.todos.length > 0}>
+      <Show when={store.todos.length > 0 && (dims().height >= 30 || !(store.pendingApproval || store.pendingQuestion))}>
         <TaskPanel todos={store.todos} />
       </Show>
 
