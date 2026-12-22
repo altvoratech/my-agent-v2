@@ -42,11 +42,54 @@ O setup completo das credenciais e do banco está no [README](README.md#-setup).
 npm run web         # web chat: server (3001) + Vite (5173) → http://localhost:5173
 npm run tui         # TUI no terminal — requer Bun; sobe o backend sozinho
 npm run ask "..."   # CLI: uma pergunta às docs (guardião + RAG)
-npm run typecheck   # tsc do servidor (NodeNext) + do cliente (bundler)
+npm run typecheck   # tsc do servidor, da web e do TUI
+npm run check       # tudo o que o push confere
 ```
 
 Node ≥ 20. O TUI — e **só** o TUI — exige [Bun](https://bun.sh), porque depende
 do preload do OpenTUI/SolidJS declarado em `bunfig.toml`.
+
+---
+
+## Hooks
+
+Uma vez por clone:
+
+```bash
+git config core.hooksPath .githooks
+npm ci --prefix src/pi-sdk   # o typecheck lê os tipos do pi
+```
+
+| Quando | Confere | Leva |
+|---|---|---|
+| commit | segredos, `gofmt`, e vet, testes e tipos do que mudou | segundos |
+| push | tudo, com `-race`, staticcheck, govulncheck e `npm audit` | 10 a 25 s; precisa de internet |
+
+O hook não altera arquivo: ele diz o que corrigir. As ferramentas em Go são baixadas na primeira vez para `.tools/`.
+Sem Go instalado, o commit só avisa.
+
+`--no-verify` é aceitável quando o serviço de vulnerabilidades está fora do ar. Um agente só o usa se a pessoa pedir.
+
+Vulnerabilidade alta ou crítica se conserta, com atualização ou com `overrides`. Sem conserto, entra em
+`scripts/npm-audit.mjs` com motivo e prazo de até três meses.
+
+---
+
+## Nomes
+
+Para arquivo **novo**. Os atuais mudam depois do Express ([lista](docs/padronizacao.md#nomes-pelo-propósito)).
+
+| Tipo | Regra | Exemplo |
+|---|---|---|
+| Go | inglês, minúsculas, uma palavra; se precisar de duas, `_` | `window.go`, `tool_calls.go` |
+| Pacote Go | uma palavra, sem `_`; diz o que oferece | `internal/codemap` |
+| Teste Go | ao lado do arquivo que prova | `window_test.go` |
+| Final `_linux`, `_windows` etc. em Go | só para código daquele sistema: o Go ignora o arquivo nos outros | `signals_windows.go` |
+| Módulo TS e script | inglês, kebab-case | `fake-model.mjs` |
+| Componente React/Solid; hook | PascalCase; `useX` | `ToolPanel.tsx`; `useChats.ts` |
+| Documento, commit e comentário | português | `docs/porte-go.md` |
+
+O nome diz o que o arquivo faz, não a tecnologia nem a fase em que nasceu.
 
 ---
 
@@ -125,7 +168,7 @@ ciel-export doc read sessao.md 12 13
    e o porquê está em [`docs/adr/`](docs/adr/).
 2. Um PR resolve **uma** coisa. Refatoração e correção no mesmo diff dobram o
    custo da revisão.
-3. `npm test` e `npm run typecheck` verdes. Mexeu em Go: também os comandos do
+3. `npm run check` verde. Mexeu no servidor Go: também as três provas do
    [TESTING.md](TESTING.md).
 4. Commits no padrão do repositório — [Conventional
    Commits](https://www.conventionalcommits.org/) em português:

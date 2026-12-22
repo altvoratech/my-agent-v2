@@ -9,6 +9,8 @@ O que falta fazer. Marque `[x]` ao terminar e apague o item no commit seguinte; 
 - [ ] **`ciel_map`** (fase 1). Pronto quando: `overview` responde com modelo falso; sem o programa, a ferramenta não aparece.
 - [ ] **Enhancer em Go** (fase 2). Pronto quando: `POST /api/enhance` devolve os campos do Express e usa os 5 últimos pares.
 
+- [ ] **CI no GitHub** ([desenho](docs/padronizacao.md#ci)), entre o `ciel_map` e o Enhancer. Pronto quando: os três jobs passam em um PR.
+
 ## Depois
 
 ### Servidor Go
@@ -26,6 +28,7 @@ O que falta fazer. Marque `[x]` ao terminar e apague o item no commit seguinte; 
 
 ### TUI em Go
 
+- [ ] Ligar o servidor ao abrir, depois do Enhancer ([desenho](docs/padronizacao.md#a-tui-liga-o-servidor)).
 - [ ] Lista de conversas e retomada.
 - [ ] `@` para arquivos.
 - [ ] Imagem colada e resumo de colagem grande.
@@ -58,7 +61,8 @@ O que falta fazer. Marque `[x]` ao terminar e apague o item no commit seguinte; 
 - [ ] Causa do travamento de 1 em 3 do juiz ([contexto](docs/caminho-express.md#dívida-conhecida)).
 - [ ] Catálogo de modelos repetido em três arquivos das telas atuais.
 - [ ] `log.warn` quando a auditoria falha por chave estrangeira.
-- [ ] Conflito `solid-js` 1.9.12 × 1.9.13, que obriga a usar `--legacy-peer-deps`.
 - [ ] Tipar os 12 `any` do WebSocket (`web/server/session.ts`, `web/client/lib/api.ts`, `useAgentSocket.ts`).
+- [ ] Trocar os nomes e limpar, depois do Express ([lista](docs/padronizacao.md#nomes-pelo-propósito)).
+- [ ] Tirar os `overrides` de `seroval` e `parse5` quando o OpenTUI atualizar ou sair.
 - [ ] Abrir issues no repositório público; o `CONTRIBUTING.md` já aponta para elas.
 - [ ] Testes em Go do servidor: hoje quem o prova são as provas em Node ([TESTING.md](TESTING.md#o-que-não-está-coberto)).

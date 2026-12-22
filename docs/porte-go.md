@@ -22,7 +22,8 @@ motor instalado, o servidor passa a ser Go, e o Express só sai quando o servido
 ## Ordem
 
 Em 2026-12-22 os componentes da TUI em Go ([ADR 0003](adr/0003-componentes-da-tui.md)) passaram à frente da
-fase 1, por escolha da pessoa. A próxima continua sendo o `ciel_map`.
+fase 1, por escolha da pessoa. A próxima continua sendo o `ciel_map`; a [CI](padronizacao.md#ci) vem logo
+depois dele.
 
 | Fase | O que fazer | Depende de |
 |---|---|---|
@@ -54,7 +55,8 @@ fase 1, por escolha da pessoa. A próxima continua sendo o `ciel_map`.
 ### 3a. Política neste repositório
 
 - Trazer o código do `ciel-policy` e passar para ele a trava de leitura que hoje está em `motor/entrada.mjs`.
-- **Pronto quando:** um clone limpo compila e passa nas provas sem `CIEL_DIR`.
+- **Pronto quando:** um clone limpo compila e passa nas provas sem `CIEL_DIR`, e as três provas rodam na
+  [CI](padronizacao.md#ci).
 
 ### 3b. Web no servidor Go
 
@@ -85,10 +87,12 @@ Independentes entre si; cada um entra com a sua verificação.
 - Trocar o servidor que `tui/server-bootstrap.ts` liga, depois remover `web/server` e a dependência.
 - **Pronto quando:** `git grep anthropic-ai` só acha registro histórico e as provas não precisam mais do Express
   para comparar.
+- Depois, a [troca de nomes e a limpeza](padronizacao.md#nomes-pelo-propósito).
 
 ### 5. TUI definitiva
 
-- **Pronta quando:** faz tudo o que a `tui/` faz hoje, e só então a `tui/` sai.
+- **Pronta quando:** faz tudo o que a `tui/` faz hoje, e só então a `tui/` sai. O `src/tui-teste` passa a se chamar
+  `src/my-agent-tui` ([nomes](padronizacao.md#nomes-pelo-propósito)).
 
 ## Decisão em aberto
 

@@ -182,13 +182,6 @@ Vite tem `root: "client"`.
 **`log.warn` na falha silenciosa de FK.** Um `chatId` inexistente faz o `INSERT`
 em `delegation_audits` lançar; o fail-open engole e a auditoria some sem log.
 
-**Conflito `solid-js` 1.9.12 × 1.9.13.** `@opentui/solid@0.4.2` declara
-peerDependency `solid-js` **exatamente** `1.9.12`; o projeto tem `1.9.13`. O TUI
-funciona, mas qualquer `npm install` que re-resolva a árvore falha com `ERESOLVE`
-e exige `--legacy-peer-deps` (foi o caminho usado para instalar o Radix, sem
-tocar no `solid-js`). Opções: fixar em 1.9.12, atualizar o `@opentui/solid`, ou
-criar um `.npmrc` documentando a escolha em vez de depender de lembrar da flag.
-
 **Tipar os 12 `any` da camada WS.** `web/server/session.ts`,
 `web/client/lib/api.ts`, `hooks/useAgentSocket.ts`.
 

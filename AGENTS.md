@@ -30,6 +30,7 @@ tela ↔ my-agent-server (Go) ↔ motor/entrada.mjs ↔ pi (npm)
 
 - Não editar o pi. Não fazer fork. Estender só por extensão, SDK ou RPC.
 - Código novo em Go. TypeScript só na ponte com o pi.
+- Arquivo novo tem nome em inglês, que diz o que ele faz ([regra](CONTRIBUTING.md#nomes)).
 - Não criar projeto novo. Tudo entra neste repositório.
 - Não remover o Express antes de o servidor Go cobrir tudo.
 - Não trocar servidor e tela ao mesmo tempo.
@@ -56,7 +57,7 @@ tela ↔ my-agent-server (Go) ↔ motor/entrada.mjs ↔ pi (npm)
 ## Git
 
 - Repositório público. Conferir o que vai no commit. Nunca ler ou mostrar `.env`, chaves e tokens.
-- Commit e push só quando a pessoa pedir.
+- Commit e push só quando a pessoa pedir. Os hooks conferem os dois; não usar `--no-verify` sem ela pedir.
 - Adicionar arquivo por arquivo. Nunca `git add .` ou `git add -A`. Deixar de fora mudanças que você não fez.
 - Conventional Commits em português, um assunto por commit.
 - Sessões exportadas ficam em `data/sessoes/`, que é ignorada.

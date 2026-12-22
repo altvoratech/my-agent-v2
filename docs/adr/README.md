@@ -5,6 +5,7 @@
 | [0001](0001-motor-multi-provider.md) | Vários provedores atrás de uma interface em TypeScript | Revista pela 0002 |
 | [0002](0002-pi-como-motor.md) | pi como motor instalado, servidor em Go | Aceita, em andamento |
 | [0003](0003-componentes-da-tui.md) | Uma janela, uma língua e dados da API na TUI em Go | Aceita |
+| [0004](0004-verificacoes-e-nomes.md) | Uma verificação para commit, push e CI; nomes em inglês | Aceita |
 
 ## Quando escrever
 

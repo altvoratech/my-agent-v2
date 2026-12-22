@@ -27,6 +27,7 @@ O que mudou em cada versão, uma linha por item. O porquê fica nas [ADRs](docs/
 - Opus 5 e Sonnet 5 no seletor.
 - RAG: documentação do SolidJS e `sources/manifest.json` com todas as fontes.
 - `TESTING.md`, `TODO.md`, `AGENTS.md`, `CONTRIBUTING.md`, `testes/` e o plano do porte.
+- Hooks de commit e de push, e `npm run check` com as mesmas verificações ([ADR 0004](docs/adr/0004-verificacoes-e-nomes.md)).
 - Repositório público, com licença e metadados no `package.json`.
 
 ### Alterado
@@ -39,6 +40,9 @@ O que mudou em cada versão, uma linha por item. O porquê fica nas [ADRs](docs/
 
 ### Corrigido
 
+- `npm ci` funciona em um clone novo, sem `--legacy-peer-deps`.
+- Dependências: nenhuma vulnerabilidade alta ou crítica em produção.
+- TUI: tipos conferidos no `npm run typecheck`, com três erros corrigidos.
 - TUI em Go: blocos de código com margem, e comandos do Tester cortados na largura certa.
 - TUI em Go: janela do tamanho do conteúdo; em tela baixa, menu e rascunho não passam do rodapé.
 - TUI em Go: texto do modelo não consegue mais mandar códigos ao terminal.

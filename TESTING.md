@@ -5,9 +5,13 @@ Nada aqui chama modelo de verdade, usa o seu perfil ou gasta token, menos o que 
 
 ## Rodar
 
+`npm run check`, na raiz, roda tudo desta tabela menos as provas, e mais as verificações de segurança. É o que o hook
+de push faz ([hooks](CONTRIBUTING.md#hooks)). Uma parte só: `bash scripts/check.sh go`, `ts` ou `security`.
+
 | Pasta | Comando | Leva |
 |---|---|---|
 | raiz (TypeScript) | `npm test` e `npm run typecheck` | segundos |
+| `scripts/` | `node --test scripts/*.test.mjs` | segundos |
 | `src/my-agent-server` | `go vet ./... && go test -race ./...` | segundos |
 | `src/my-agent-server` | `go build -o bin/my-agent-server .`, depois `node prova.mjs`, `node prova-api.mjs` e `node prova-ws.mjs` | 1 a 2 min |
 | `src/tui-teste` | `gofmt -l . && go vet ./... && go test -race ./...` | uns 10 s |
@@ -15,12 +19,13 @@ Nada aqui chama modelo de verdade, usa o seu perfil ou gasta token, menos o que 
 As três provas são independentes e podem rodar ao mesmo tempo. Elas precisam do `ciel-policy`
 ([o que o servidor pede](src/my-agent-server/README.md#rodar)).
 
-Antes de um commit, rode o que cobre a pasta que mudou. Mudou o servidor: as três provas também.
+O hook de commit roda o que cobre a pasta que mudou. As provas, não: mudou o servidor, rode as três.
 
 ## O que cada camada prova
 
 | Camada | Onde | Prova |
 |---|---|---|
+| Hooks | `scripts/check.test.mjs` | commits de verdade em repositórios temporários: índice, segredo, máquina sem Go |
 | Regra | `*_test.go`, em tabelas | nomes, níveis de Thinking, larguras, recusas, códigos de erro |
 | Idioma | `chat/texto_test.go` | nenhum texto da TUI em Go fora do inglês |
 | Arquitetura | `chat/texto_test.go` | `chat/` não importa `bubble/` nem biblioteca de tela |
