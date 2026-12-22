@@ -19,7 +19,8 @@ No TUI:
 
 - **Tema Nord:** o cinza dos textos de apoio quase some no fundo dos diálogos (`tui/theme.ts`). Conferir
   os outros temas junto.
-- **Referência visual:** olhar o TUI do pi em busca de ideias, sem trocar o nosso.
+- **Ideias do TUI do pi que faltam:** marcar o custo como assinatura, expandir o resultado da ferramenta e
+  agrupar leituras seguidas. Várias linhas, `@` e busca aproximada já vieram.
 - **Reconexão com o Express:** ele não informa se há turno em andamento, então o TUI pode mostrar "pronto"
   até chegar o próximo evento.
 
