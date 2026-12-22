@@ -1,0 +1,5 @@
+#!/bin/sh
+# O Git manda uma linha por referência. Apagar branch não tem o que verificar.
+run=
+while read -r ref _; do [ "$ref" = "(delete)" ] || run=1; done
+[ -z "$run" ] || exec bash scripts/check.sh push </dev/null

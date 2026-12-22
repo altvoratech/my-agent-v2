@@ -38,3 +38,7 @@ sources/*.md
 .idea/
 # zread — wiki gerada pela CLI a partir do código; artefato regenerável.
 .zread/
+
+# Ferramentas de scripts/check.sh e sessões exportadas pelo pi
+/.tools/
+/ciel-session-*.html

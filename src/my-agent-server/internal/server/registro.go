@@ -54,7 +54,7 @@ func record(level, name string, data object) {
 		emoji = map[string]string{"error": "❌", "warn": "⚠️"}[level]
 	}
 	raw, _ := json.Marshal(data)
-	log.Print(fmt.Sprintf("%s %s %s %s", emoji, ts[11:19], name, short(string(raw), 400)))
+	log.Printf("%s %s %s %s", emoji, ts[11:19], name, short(string(raw), 400))
 }
 
 // logEvent registra os eventos do turno, menos o texto que chega aos pedaços.
