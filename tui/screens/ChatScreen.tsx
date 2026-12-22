@@ -5,7 +5,7 @@ import { createWsClient } from "../createWsClient"
 import type { UIMessage, Todo } from "../createWsClient"
 import { COLOR, syntaxStyle, THEMES, setTheme, themeName } from "../theme"
 import { DialogSelect, type SelectOption } from "../components/DialogSelect"
-import { MODELS, EFFORTS, modelLabel, effortLabel } from "../data"
+import { EFFORTS, models, loadModels, validModel, modelLabel, effortLabel } from "../data"
 import { getConfig, updateConfig } from "../config"
 
 type DialogKind = null | "model" | "effort" | "theme" | "commands"
@@ -144,7 +144,8 @@ function ContextSidebar(props: {
   lastResult: { cost?: number; inputTokens?: number; outputTokens?: number } | null
   model: string
 }) {
-  const maxCtx = () => MODEL_CTX[props.model] ?? 200_000
+  const maxCtx = () =>
+    models().find((m) => m.value === props.model)?.context ?? MODEL_CTX[props.model] ?? 200_000
   const inp = () => props.lastResult?.inputTokens ?? 0
   const out = () => props.lastResult?.outputTokens ?? 0
   const pct = () => Math.min(100, Math.round((inp() / maxCtx()) * 100))
@@ -219,6 +220,9 @@ function ApprovalCard(props: {
 
   const tool = () => props.approval.tool
   const input = () => props.approval.input ?? {}
+  // O cartão não encolhe; em janela baixa ele mostra menos linhas e diz quantas faltam.
+  const diffMax = () => Math.max(1, Math.min(DIFF_MAX, Math.floor((dims().height - 15) / 2)))
+  const argMax = () => Math.max(1, Math.min(APPROVAL_MAX, dims().height - 14))
   const verb = () => APPROVAL_VERB[tool()] ?? `Usar ${tool()}`
 
   const isFile = () => tool() === "Write" || tool() === "Edit" || tool() === "MultiEdit"
@@ -243,6 +247,7 @@ function ApprovalCard(props: {
 
   return (
     <box
+      flexShrink={0}
       flexDirection="column"
       borderStyle="rounded"
       borderColor={COLOR.accent}
@@ -279,25 +284,25 @@ function ApprovalCard(props: {
       {/* Edit: mini-diff (− removido / + adicionado) */}
       <Show when={isEdit()}>
         <box flexDirection="column">
-          <For each={editOld().slice(0, DIFF_MAX)}>
+          <For each={editOld().slice(0, diffMax())}>
             {(ln) => (
               <text fg={COLOR.system} wrapMode="none">
                 {trunc("- " + ln)}
               </text>
             )}
           </For>
-          <Show when={editOld().length > DIFF_MAX}>
-            <text fg={COLOR.muted}>  … +{editOld().length - DIFF_MAX}</text>
+          <Show when={editOld().length > diffMax()}>
+            <text fg={COLOR.muted}>  … +{editOld().length - diffMax()}</text>
           </Show>
-          <For each={editNew().slice(0, DIFF_MAX)}>
+          <For each={editNew().slice(0, diffMax())}>
             {(ln) => (
               <text fg={COLOR.assistant} wrapMode="none">
                 {trunc("+ " + ln)}
               </text>
             )}
           </For>
-          <Show when={editNew().length > DIFF_MAX}>
-            <text fg={COLOR.muted}>  … +{editNew().length - DIFF_MAX}</text>
+          <Show when={editNew().length > diffMax()}>
+            <text fg={COLOR.muted}>  … +{editNew().length - diffMax()}</text>
           </Show>
         </box>
       </Show>
@@ -305,15 +310,15 @@ function ApprovalCard(props: {
       {/* Write: preview do conteúdo a ser gravado */}
       <Show when={tool() === "Write"}>
         <box flexDirection="column">
-          <For each={writeLines().slice(0, APPROVAL_MAX)}>
+          <For each={writeLines().slice(0, argMax())}>
             {(ln) => (
               <text fg={COLOR.dim} wrapMode="none">
                 {trunc("  " + ln)}
               </text>
             )}
           </For>
-          <Show when={writeLines().length > APPROVAL_MAX}>
-            <text fg={COLOR.muted}>  … +{writeLines().length - APPROVAL_MAX} linhas</text>
+          <Show when={writeLines().length > argMax()}>
+            <text fg={COLOR.muted}>  … +{writeLines().length - argMax()} linhas</text>
           </Show>
         </box>
       </Show>
@@ -321,13 +326,16 @@ function ApprovalCard(props: {
       {/* Tools desconhecidas: args como chave: valor */}
       <Show when={!isKnown()}>
         <box flexDirection="column" marginTop={1}>
-          <For each={argLines().slice(0, APPROVAL_MAX)}>
+          <For each={argLines().slice(0, argMax())}>
             {(ln) => (
               <text fg={COLOR.dim} wrapMode="none">
                 {trunc(ln)}
               </text>
             )}
           </For>
+          <Show when={argLines().length > argMax()}>
+            <text fg={COLOR.muted}>  … +{argLines().length - argMax()} linhas</text>
+          </Show>
         </box>
       </Show>
 
@@ -445,9 +453,11 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
   const renderer = useRenderer()
   const {
     store,
+    takeDraft,
     sendMessage,
     stopAgent,
     sendCommand,
+    saveDigest,
     respondApproval,
     respondApprovalAlways,
     respondQuestion,
@@ -459,11 +469,16 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
   const [inputFocused, setInputFocused] = createSignal(true)
 
   // Modelo/effort do chat (enviados em cada mensagem; backend recria a sessão ao trocar).
-  // Inicializa do config salvo, validando contra MODELS/EFFORTS (ignora valor obsoleto).
+  // Inicializa do config salvo, validando contra a lista atual (ignora valor obsoleto).
   const cfg = getConfig()
-  const [model, setModel] = createSignal(
-    MODELS.some((m) => m.value === cfg.model) ? cfg.model! : "claude-sonnet-4-6",
-  )
+  const [model, setModel] = createSignal(validModel(cfg.model))
+  let picked = false // escolha feita no menu enquanto a lista carregava
+  loadModels()
+    .then(() => {
+      if (!picked) setModel(validModel(getConfig().model))
+      if (!models().length) showToast("Nenhum modelo liberado: falta fazer login", "error")
+    })
+    .catch((e) => showToast((e as Error).message, "error"))
   const [effort, setEffort] = createSignal(
     EFFORTS.some((e) => e.value === cfg.effort) ? cfg.effort! : "",
   )
@@ -502,6 +517,15 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
     else if (input && !input.focused) input.focus()
   })
 
+  // Mensagem que não chegou ao servidor: volta para o input, antes do que já foi digitado.
+  createEffect(() => {
+    if (!store.draft || !input) return
+    const text = [takeDraft(), input.value].filter(Boolean).join(" ")
+    input.value = text
+    setInputText(text)
+    showToast("A mensagem não chegou ao servidor e voltou para o campo", "error")
+  })
+
   const recall = (dir: -1 | 1) => {
     if (!input || !sent.length) return
     if (histIdx === -1 && input.value.trim()) return
@@ -517,6 +541,7 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
     { value: "theme", label: "Trocar tema", hint: "Ctrl+T" },
     { value: "compact", label: "Compactar contexto", hint: "/compact" },
     { value: "test", label: "Rodar tester", hint: "/test" },
+    { value: "digest", label: "Salvar digest da conversa", hint: "/digest" },
     { value: "thinking", label: "Mostrar/ocultar raciocínio", hint: "Ctrl+R" },
     { value: "back", label: "Voltar à lista de chats", hint: "ESC" },
     { value: "exit", label: "Sair do my-agent", hint: "/exit" },
@@ -552,6 +577,9 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
         sendCommand("compact")
         showToast("Compactando contexto...", "info")
         break
+      case "digest":
+        void saveDigest()
+        break
       case "test":
         sendCommand("test", undefined, undefined)
         showToast("Rodando tester...", "info")
@@ -576,6 +604,7 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
     { value: "theme", label: "/theme", hint: "trocar tema" },
     { value: "compact", label: "/compact", hint: "compactar contexto" },
     { value: "test", label: "/test", hint: "rodar tester" },
+    { value: "digest", label: "/digest", hint: "salvar resumo em HTML" },
     { value: "thinking", label: "/thinking", hint: "mostrar/ocultar raciocínio" },
     { value: "back", label: "/back", hint: "voltar à lista" },
     { value: "exit", label: "/exit", hint: "encerrar e fechar" },
@@ -589,6 +618,10 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
     const q = inputText().slice(1).toLowerCase()
     return SLASH.filter((c) => c.value.toLowerCase().startsWith(q))
   }
+  // Janela baixa: mostra só as linhas que cabem, acompanhando o item marcado.
+  const slashRows = () => Math.max(1, dims().height - 11)
+  const slashFrom = () =>
+    Math.max(0, Math.min(slashIdx() - Math.floor(slashRows() / 2), slashItems().length - slashRows()))
   const slashOpen = () => slashMode() && slashItems().length > 0 && !dialog()
 
   // executa o slash selecionado (ou o exato digitado) e limpa o input
@@ -603,14 +636,18 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
     return true
   }
 
+  let lastStop = 0
   useKeyboard((k) => {
     // Card pendente (aprovação/pergunta) ou dialog: eles são donos do teclado.
     // Sem isso, ESC/Ctrl+M/etc vazariam e derrubariam a aprovação em andamento.
     if (dialog() || store.pendingApproval || store.pendingQuestion) return
 
     if (k.ctrl && k.name === "c") {
-      if (store.status !== "idle") stopAgent()
-      else quit()
+      // Se o servidor não confirmar a parada, um segundo Ctrl+C ainda consegue sair.
+      if (store.status === "idle" || Date.now() - lastStop < 3000) return quit()
+      lastStop = Date.now()
+      stopAgent()
+      showToast("Parando... Ctrl+C de novo para sair", "info")
       return
     }
     if (k.name === "escape") {
@@ -662,7 +699,11 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
     }
     const text = v.trim()
     if (!text || store.status !== "idle") return
-    sendMessage(text, { model: model(), effort: effort(), cwd: props.cwd })
+    if (!model()) {
+      setDialog("model")
+      return // o texto continua no input
+    }
+    if (!sendMessage(text, { model: model(), effort: effort(), cwd: props.cwd })) return
     sent.push(text)
     histIdx = -1
     if (input) input.value = ""
@@ -670,7 +711,7 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
 
   // Opções dos dialogs (com ● no item atual)
   const modelOpts = (): SelectOption[] =>
-    MODELS.map((m) => ({ ...m, current: m.value === model() }))
+    models().map((m) => ({ ...m, current: m.value === model() }))
   const effortOpts = (): SelectOption[] =>
     EFFORTS.map((e) => ({ ...e, current: e.value === effort() }))
   const themeOpts = (): SelectOption[] =>
@@ -706,7 +747,7 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
   return (
     <box flexDirection="column" width={dims().width} height={dims().height}>
       {/* Header bar — identidade e config da sessão */}
-      <box flexDirection="row" gap={2} paddingX={1} border={["bottom"]} borderColor={COLOR.border}>
+      <box flexShrink={0} flexDirection="row" gap={2} paddingX={1} border={["bottom"]} borderColor={COLOR.border}>
         <text fg={COLOR.user}>
           <b>my-agent</b>
         </text>
@@ -718,7 +759,7 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
       </box>
 
       {/* Content row: messages + sidebar de contexto (quando width > 110) */}
-      <box flexDirection="row" flexGrow={1}>
+      <box flexDirection="row" flexGrow={1} flexShrink={1} minHeight={0}>
         <scrollbox ref={(r: any) => (scroll = r)} stickyScroll={true} stickyStart="bottom" flexGrow={1}>
           <box height={1} />
           <For each={store.messages}>{(msg) => <MessageItem msg={msg} spinner={spinner()} showThinking={showThinking()} />}</For>
@@ -754,27 +795,27 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
       {/* Slash menu (estilo OpenCode: trilha lateral + linha selecionada com fundo,
           encostado no input — sem caixa de popup) */}
       <Show when={slashOpen()}>
-        <box flexDirection="column" paddingX={1} border={["left"]} borderColor={COLOR.accent}>
+        <box flexDirection="column" flexShrink={0} paddingX={1} border={["left"]} borderColor={COLOR.accent}>
           <box paddingX={1}>
-            <text fg={COLOR.dim}>comandos · ↑↓ navega · enter executa · esc fecha</text>
+            <text fg={COLOR.dim}>{slashItems().length > slashRows() ? `${slashIdx() + 1}/${slashItems().length}` : "comandos"} · ↑↓ navega · enter executa · esc fecha</text>
           </box>
-          <For each={slashItems()}>
+          <For each={slashItems().slice(slashFrom(), slashFrom() + slashRows())}>
             {(c, i) => (
               <box
                 flexDirection="row"
                 paddingX={1}
                 backgroundColor={
-                  i() === slashIdx() ? (c.value === "exit" ? COLOR.system : COLOR.accent) : undefined
+                  slashFrom() + i() === slashIdx() ? (c.value === "exit" ? COLOR.system : COLOR.accent) : undefined
                 }
               >
                 <text
                   fg={
-                    i() === slashIdx() ? COLOR.bg : c.value === "exit" ? COLOR.system : COLOR.text
+                    slashFrom() + i() === slashIdx() ? COLOR.bg : c.value === "exit" ? COLOR.system : COLOR.text
                   }
                 >
                   {c.label.padEnd(SLASH_LABEL_W)}
                 </text>
-                <text fg={i() === slashIdx() ? COLOR.bg : COLOR.dim}>{c.hint}</text>
+                <text fg={slashFrom() + i() === slashIdx() ? COLOR.bg : COLOR.dim}>{c.hint}</text>
               </box>
             )}
           </For>
@@ -782,7 +823,7 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
       </Show>
 
       {/* Input bar */}
-      <box flexDirection="row" gap={1} paddingX={1} border={["top"]} borderColor={COLOR.border} height={2}>
+      <box flexDirection="row" flexShrink={0} gap={1} paddingX={1} border={["top"]} borderColor={COLOR.border} height={2}>
         <text fg={slashMode() ? COLOR.accent : store.status !== "idle" ? COLOR.accent : COLOR.muted} height={1}>
           {slashMode() ? "/" : ">"}
         </text>
@@ -804,12 +845,18 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
       </box>
 
       {/* Footer — métricas ao vivo da sessão */}
-      <box flexDirection="row" gap={2} paddingX={1} border={["top"]} borderColor={COLOR.border}>
-        <text fg={statusColor()}>
-          {store.status !== "idle" ? spinner() : "●"}
+      <box flexDirection="row" flexShrink={0} gap={2} paddingX={1} border={["top"]} borderColor={COLOR.border}>
+        <text fg={store.connection === "ready" ? statusColor() : COLOR.system}>
+          {store.connection !== "ready" || store.status !== "idle" ? spinner() : "●"}
         </text>
-        <text fg={statusColor()}>
-          {store.status === "streaming" ? "streaming" : store.status === "thinking" ? "thinking" : "pronto"}
+        <text fg={store.connection === "ready" ? statusColor() : COLOR.system}>
+          {store.connection === "connecting"
+            ? "conectando"
+            : store.connection === "lost"
+            ? "desconectado · tentando de novo"
+            : store.status === "idle"
+            ? "pronto"
+            : store.status}
         </text>
         <box flexGrow={1} />
         <Show when={tokensLabel()}>
@@ -829,6 +876,7 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
           title="Trocar modelo"
           options={modelOpts()}
           onSelect={(v) => {
+            picked = true
             setModel(v)
             updateConfig({ model: v })
             setDialog(null)

@@ -40,10 +40,20 @@ export function DialogSelect(props: {
     )
   })
 
+  // Lista maior que a tela: mostra só uma janela, que acompanha o item marcado.
+  const rows = () => {
+    const headers = new Set(filtered().map((o) => o.group).filter(Boolean)).size
+    return Math.max(3, dims().height - 12 - headers)
+  }
+  const from = () =>
+    Math.max(0, Math.min(idx() - Math.floor(rows() / 2), filtered().length - rows()))
+
   // agrupa preservando ordem; itens sem group caem em "" (sem header)
   const groups = createMemo(() => {
     const out: { group: string; items: { opt: SelectOption; flat: number }[] }[] = []
-    filtered().forEach((opt, flat) => {
+    const start = from()
+    filtered().slice(start, start + rows()).forEach((opt, i) => {
+      const flat = start + i
       const g = opt.group ?? ""
       let bucket = out.find((b) => b.group === g)
       if (!bucket) {
@@ -155,7 +165,8 @@ export function DialogSelect(props: {
           </Show>
         </box>
 
-        <text fg={COLOR.dim}>↑↓ navegar · Enter escolher · ESC cancelar</text>
+        <text fg={COLOR.dim}>
+          {filtered().length > rows() ? `${idx() + 1}/${filtered().length} · ` : ""}↑↓ navegar · Enter escolher · ESC cancelar</text>
       </box>
     </box>
   )
