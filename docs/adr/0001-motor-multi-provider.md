@@ -2,8 +2,12 @@
 
 **Status:** **Adiado — aberto a contribuição** (decidido em 2026-07-25)
 **Data:** 2026-06-29
+**Revisto por:** [ADR 0002](0002-pi-como-motor.md) (2026-12-22), que escolheu uma opção não avaliada aqui: o pi como processo separado
 **Projeto:** my-agent-v2
 **Autor:** Genildo / revisado por Axiom
+
+> **Atualização de 2026-12-22:** a direção agora é a da ADR 0002. Não abra PR da
+> Opção C sem conversar antes; o texto abaixo fica como registro.
 
 > **Se você chegou aqui pensando em contribuir com multi-provider:** a Opção C
 > continua sendo a direção correta e **não foi descartada por motivo técnico** —

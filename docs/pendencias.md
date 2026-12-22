@@ -1,10 +1,30 @@
 # Pendências
 
 Trabalho em aberto, com o contexto necessário para retomar sem re-descobrir.
-Atualizado em **2026-07-25**. Ordenado por impacto, não por esforço.
+Atualizado em **2026-12-22** (seções 0 e 7; as demais são de 2026-07-25). Ordenado por
+impacto, não por esforço.
 
 O que está **decidido e feito** vive no [CHANGELOG](../CHANGELOG.md). O que a
 suíte prova está em [`testes/`](../testes/). Este arquivo é só o que falta.
+
+---
+
+## 0. Porte para o pi e o Go
+
+Decisão na [ADR 0002](adr/0002-pi-como-motor.md). A lista do que falta no servidor fica em um lugar só,
+o [README do `my-agent-server`](../src/my-agent-server/README.md#falta). Os itens 1 a 4 abaixo tratam do
+caminho do Express; antes de investir neles, vale decidir se a peça vai ser portada ou aposentada.
+
+No TUI:
+
+- **Tema Nord:** o cinza dos textos de apoio quase some no fundo dos diálogos (`tui/theme.ts`). Conferir
+  os outros temas junto.
+- **Letra que sobra:** o `y`/`n` da aprovação também cai no campo de mensagem (`tui/screens/ChatScreen.tsx`).
+- **Referência visual:** olhar o TUI do pi em busca de ideias, sem trocar o nosso.
+- **Aprovação de `bash` comprido:** o comando aparece inteiro e, em janela baixa, pode empurrar os botões
+  para fora da tela.
+- **Reconexão com o Express:** ele não informa se há turno em andamento, então o TUI pode mostrar "pronto"
+  até chegar o próximo evento.
 
 ---
 
@@ -229,18 +249,8 @@ testar `session.ts`/`ai-client.ts`, `log.warn` do FK, e o motor multi-provider
 
 ---
 
-## 7. ADR 0001 — uma quarta opção não considerada
+## 7. ADR 0001 — resolvido
 
-A ADR descreve três caminhos para multi-provider e recomenda a Opção C
-(interface `Engine`). Existe uma quarta que ela não menciona: **orquestrar
-processos**. Um agente do Claude Agent SDK **é um processo** — está escrito na
-documentação do cookbook — então rodar `opencode` (multi-provider, já instalado
-nesta máquina) ao lado do `claude` dá multi-provider sem escrever adapter nenhum.
-
-Custo de implementação: zero. **Custo real:** o `guard.ts` e o portão de
-delegação não alcançam o que roda dentro de outro processo — você ganharia
-multi-provider e perderia as duas camadas que definem o produto. Serve para
-agente auxiliar, não para o loop principal.
-
-Vale registrar na ADR: ela está pública e marcada como *"aberto a contribuição"*,
-e quem ler hoje não sabe que essa opção existe.
+A quarta opção que faltava, orquestrar processos, virou a decisão da
+[ADR 0002](adr/0002-pi-como-motor.md). A ressalva registrada aqui era que o `guard.ts` não alcança outro
+processo. A resposta foi perguntar à política antes de cada ferramenta, por uma extensão do pi.

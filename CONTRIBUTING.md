@@ -131,10 +131,9 @@ Nunca commite credencial. `.env`, `data/` e a configuração local já estão no
 O [Roadmap do README](README.md#-roadmap--funcionalidades-futuras) lista as
 direções abertas. Duas observações honestas sobre elas:
 
-- **Motor multi-provider** é a maior e a mais valiosa. Existe uma ADR avaliando
-  três abordagens em [`docs/adr/0001-motor-multi-provider.md`](docs/adr/0001-motor-multi-provider.md)
-  — leia antes de propor, porque duas das opções já foram descartadas e o
-  documento explica por quê.
+- **Motor multi-provider** já tem direção: o pi como processo separado, atrás de um
+  servidor em Go ([ADR 0002](docs/adr/0002-pi-como-motor.md)). Ainda depende de um
+  binário que não está neste repositório; abra uma issue antes de começar.
 - **Cobertura de teste** é a lacuna mais fácil de atacar e a de retorno mais
   imediato: o RAG (`src/agents/guardian.ts`, `consultor.ts`) e o transporte
   WebSocket (`web/server/session.ts`, `ai-client.ts`) não têm teste nenhum.

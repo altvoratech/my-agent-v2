@@ -30,7 +30,7 @@ O **my-agent-v2** é um agente de engenharia de código que orquestra um conjunt
 
 ## 🧭 Roadmap / Funcionalidades futuras
 
-- **Multi-provider / agnóstico de modelo** — planejado: sair do acoplamento ao Claude Agent SDK e normalizar a saída de diferentes provedores (estilo Vercel AI SDK / `@ai-sdk/openai-compatible`), permitindo rodar GPT, Gemini, GLM etc.; a normalização vive no adaptador, não na UI — o `DialogSelect` já existe, o trabalho real é o catálogo e o motor.
+- **Multi-provider / agnóstico de modelo** — em progresso: um servidor em Go (`src/my-agent-server`) usa o [pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) como motor instalado, sem fork, e já atende o TUI. O Express segue como caminho padrão até o porte terminar ([ADR 0002](docs/adr/0002-pi-como-motor.md), [o que falta](src/my-agent-server/README.md#falta)).
 - **Polish do TUI (estilo OpenCode)** — em progresso: labels em badge ✅, borda esquerda colorida ✅, thinking colapsável/esmaecido ✅, tasklist ✅. Próximos: sidebar de contexto (tokens / % / custo / MCPs conectados) e thinking com duração ("Thought · 776ms").
 - **Colar imagem no TUI** — planejado: paridade com o web chat; helper de clipboard por plataforma (no Windows via PowerShell `Get-Clipboard -Format Image`); o backend já é multimodal, falta a captura no lado do terminal.
 - **Memória curada do agente** — planejado: fatos destilados que o próprio agente decide guardar, além do histórico bruto já persistido no SQLite — por exemplo, uma tabela `memories` no chat-store com tools de leitura e escrita.
@@ -135,7 +135,9 @@ mesmo backend, então conversa, modelo, aprovação e RAG são idênticos.
 <tr><td><b>💭 Thinking</b></td><td>raciocínio renderizado com <b>opacidade reduzida</b>; ao terminar, <b>colapsa</b> em resumo de 1 linha (<code>▸ …</code>); <code>Ctrl+R</code> ou <code>/thinking</code> para expandir/colapsar</td></tr>
 <tr><td><b>📋 Tasklist</b></td><td>painel de tarefas do <code>TodoWrite</code> acima do input: contador, ícones <code>☑ ◐ ☐</code> coloridos, em-andamento em destaque, concluídos esmaecidos</td></tr>
 <tr><td><b>🎛️ Seletores</b></td><td><b>modelo</b> (<code>Ctrl+M</code>), <b>effort</b> (<code>Ctrl+E</code>) e <b>tema</b> (<code>Ctrl+T</code>, com preview ao vivo) — dialogs com filtro fuzzy; preferências persistem entre sessões</td></tr>
-<tr><td><b>⌨️ Comandos</b></td><td><b>command palette</b> (<code>Ctrl+P</code>) e <b>slash menu</b> (<code>/</code>) com colunas alinhadas, header de atalhos e <code>/exit</code> em destaque</td></tr>
+<tr><td><b>⌨️ Comandos</b></td><td><b>command palette</b> (<code>Ctrl+P</code>) e <b>slash menu</b> (<code>/</code>) com colunas alinhadas, header de atalhos e <code>/exit</code> em destaque; em janela baixa, a lista rola</td></tr>
+<tr><td><b>🔌 Conexão</b></td><td>se o servidor cair, avisa e <b>reconecta sozinho</b>; mensagem que não chegou volta para o campo, sem reenvio automático</td></tr>
+<tr><td><b>🧾 Digest</b></td><td><code>/digest</code> salva um resumo da conversa em HTML (só com o <a href="src/my-agent-server/README.md">my-agent-server</a>)</td></tr>
 <tr><td><b>🛡️ Inline</b></td><td>cards de <b>aprovação</b> (Y/N) e de <b>AskUserQuestion</b> direto no fluxo</td></tr>
 <tr><td><b>📊 Layout</b></td><td><b>top bar</b>: identidade (nome · cwd · modelo · effort) · <b>footer</b>: tokens ↓↑ + custo do turno · indicador de estado</td></tr>
 <tr><td><b>🧭 Navegação</b></td><td><code>PgUp/PgDn</code> rolam a conversa · <code>↑↓</code> histórico de input · <code>ESC</code> volta à lista · <code>/exit</code> ou <code>Ctrl+C</code> encerram de forma limpa</td></tr>
@@ -169,6 +171,9 @@ src/
     turn-tracker.ts     Acumula as tools do turno (ignora chamadas de dentro de subagente)
     delegation-gate.ts  Hook Stop — portão de delegação: camada determinística + juiz haiku
     logger.ts     Log JSONL + .log legível + EventEmitter (para a UI)
+  my-agent-server/  Servidor em Go que vai substituir o Express, com o pi como motor (em porte)
+  pi-sdk/           Instala o pi em versão exata + os exemplos oficiais do SDK
+  pi-rpc-go/        Primeiro teste da ideia: Go falando com o pi por RPC (só referência)
 web/
   server/         Express + WebSocket
     ai-client.ts  query() do SDK: streaming, effort, canUseTool, hooks
@@ -309,6 +314,10 @@ my-agent-tui /outro/caminho           # ou passe o diretório explicitamente
 > O launcher captura o `$PWD` de onde você chamou e envia como `cwd` ao backend (que o valida e registra
 > como projeto recente). O diretório atual aparece no header do TUI.
 
+**Servidor em Go (experimental)** — o TUI sobre o pi, com modelos de vários provedores. Por enquanto só
+lê arquivos com modelo real, e depende do binário `ciel-policy`, que **ainda não está neste repositório**.
+Como compilar, provar e ligar: [`src/my-agent-server`](src/my-agent-server/README.md).
+
 **CLI**
 
 ```bash
@@ -321,7 +330,7 @@ npm run typecheck                              # tsc servidor (NodeNext) + clien
 ## 🧪 Testes
 
 ```bash
-npm test               # suíte completa — 134 casos, ~360 ms, zero chamada de modelo
+npm test               # suíte completa — 138 casos, ~600 ms, zero chamada de modelo
 npm run test:watch     # modo watch (Vitest)
 npm run e2e:portao     # opt-in: exercita o juiz haiku de verdade (gasta token)
 ```
@@ -330,6 +339,9 @@ A suíte padrão é determinística e offline por princípio: **nenhum teste cha
 extraída para função pura (`classifyTurn`, `parseVerdict`, `chunkMarkdown`, `groupConsecutive`) e as
 dependências caras entram por **injeção** (`judgeFn`, `onAudit`) — o mesmo mecanismo que mantém `src/core/`
 livre de `web/`. O que exige modelo real vive num script opt-in, fora do `npm test`.
+
+O servidor em Go tem os próprios testes (`go test ./...`) e três provas com modelo falso, descritas no
+[README dele](src/my-agent-server/README.md#rodar). Ficam fora do `npm test`.
 
 O diretório [`testes/`](testes/) documenta o estado real da verificação — não só o que passa:
 
@@ -356,7 +368,7 @@ só entra para rodar o agente de verdade.
 
 O [CONTRIBUTING.md](CONTRIBUTING.md) cobre as invariantes do projeto (nenhum teste chama modelo, `src/core/`
 não importa de `web/`, imports com extensão `.ts`), o padrão de commit e onde a ajuda vale mais — hoje, o
-**motor multi-provider** ([ADR 0001](docs/adr/0001-motor-multi-provider.md)) e a **cobertura de teste** do RAG
+**motor multi-provider** ([ADR 0002](docs/adr/0002-pi-como-motor.md)) e a **cobertura de teste** do RAG
 e do transporte WebSocket.
 
 ---
