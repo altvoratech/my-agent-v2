@@ -32,10 +32,10 @@ type Message struct {
 	ID, Role, Text string
 	Live           bool
 	Tool           *Tool
-	Plan           []Task
 }
 
-type Task struct{ Content, Status string }
+// Task é um passo do plano; Blocked diz o que o impede, já em texto.
+type Task struct{ Content, Status, Blocked string }
 
 // Lost aparece no rodapé enquanto não há conexão.
 const Lost = "disconnected, retrying"
@@ -49,6 +49,7 @@ const deadline = 5 * time.Second
 
 type State struct {
 	Messages        []Message
+	Tasks           []Task // plano em andamento
 	Busy            bool
 	Approval        *Approval
 	Tools           bool   // mostrar o resultado das ferramentas
@@ -260,7 +261,7 @@ func (c *Client) Apply(s *State, raw []byte) {
 	role, step, _ := strings.Cut(e.Type, "_")
 	switch e.Type {
 	case "history": // chega ao abrir e a cada reconexão: vale o que o servidor tem
-		s.Messages, s.Busy, s.Offline, s.Approval = nil, e.Busy, false, nil
+		s.Messages, s.Tasks, s.Busy, s.Offline, s.Approval = nil, nil, e.Busy, false, nil
 		for _, m := range e.Messages {
 			if t, ok := e.Tools[m.ID]; ok && t.Name == "TodoWrite" {
 				s.plan(t.Input)
@@ -298,7 +299,9 @@ func (c *Client) Apply(s *State, raw []byte) {
 		s.Approval = nil // se o modelo voltou a falar, o pedido expirou ou foi respondido em outra tela
 		s.Messages = append(s.Messages, Message{ID: e.ID, Role: role, Live: true})
 	case "tester_start":
-		s.Busy = true
+		if !s.Busy {
+			s.Busy, s.Started = true, time.Now()
+		}
 		s.note("Tester")
 		s.Messages = append(s.Messages, Message{ID: e.ID, Role: "assistant", Live: true})
 	case "tester_tool": // o relatório é a última mensagem; o comando entra antes dele
@@ -359,35 +362,44 @@ func (c *Client) Apply(s *State, raw []byte) {
 	}
 }
 
-// O servidor envia um retrato do plano, não uma ferramenta aguardando resultado.
+// plan troca o painel pelo retrato que o servidor mandou; não é uma ferramenta à espera de resultado.
 func (s *State) plan(input map[string]any) {
 	rows, _ := input["todos"].([]any)
-	var tasks []Task
-	for _, row := range rows {
+	names := map[float64]string{}
+	field := func(row any, key string) string {
 		item, _ := row.(map[string]any)
-		text, _ := item["content"].(string)
-		status, _ := item["status"].(string)
-		if text != "" {
-			tasks = append(tasks, Task{Visible(text), status})
-		}
+		text, _ := item[key].(string)
+		return Visible(text)
 	}
-	for i, m := range s.Messages {
-		if m.Role == "plan" {
-			s.Messages = append(s.Messages[:i], s.Messages[i+1:]...)
-			break
-		}
-	}
-	if len(tasks) > 0 {
-		at := len(s.Messages)
-		if at > 0 && s.Messages[at-1].Live && s.Messages[at-1].Role == "assistant" {
-			at--
-			for at > 0 && s.Messages[at-1].Role == "tester_command" {
-				at--
+	for _, row := range rows {
+		if item, _ := row.(map[string]any); item != nil {
+			if id, ok := item["id"].(float64); ok {
+				names[id] = field(row, "task")
 			}
 		}
-		s.Messages = append(s.Messages, Message{})
-		copy(s.Messages[at+1:], s.Messages[at:])
-		s.Messages[at] = Message{Role: "plan", Plan: tasks}
+	}
+	s.Tasks = nil
+	for _, row := range rows {
+		task := Task{Content: field(row, "task"), Status: field(row, "status")}
+		if task.Content == "" {
+			task.Content = field(row, "content")
+		}
+		if task.Content == "" {
+			continue
+		}
+		if why := field(row, "blockReason"); why != "" {
+			task.Blocked = "blocked: " + why
+		} else if item := row.(map[string]any); item["blocked"] == true {
+			var by []string
+			ids, _ := item["blockedBy"].([]any)
+			for _, id := range ids {
+				if n, ok := id.(float64); ok && names[n] != "" {
+					by = append(by, names[n])
+				}
+			}
+			task.Blocked = strings.TrimSuffix("blocked by "+strings.Join(by, ", "), " by ")
+		}
+		s.Tasks = append(s.Tasks, task)
 	}
 }
 

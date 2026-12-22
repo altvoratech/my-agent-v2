@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -259,8 +260,25 @@ func TestTesterAndPlan(t *testing.T) {
 	} {
 		c.Apply(s, []byte(raw))
 	}
-	if len(s.Messages) != 5 || s.Messages[2].Role != "tester_command" || s.Messages[3].Text != "pwd" || s.Messages[4].ID != "a" || s.Messages[1].Plan[0].Status != "completed" || s.Doing() == "working" {
+	if len(s.Messages) != 4 || s.Messages[1].Role != "tester_command" || s.Messages[2].Text != "pwd" || s.Messages[3].ID != "a" || len(s.Tasks) != 1 || s.Tasks[0].Status != "completed" || s.Doing() == "working" {
 		t.Fatalf("histórico: %+v", s.Messages)
+	}
+}
+
+func TestTasks(t *testing.T) {
+	c, s := &Client{}, &State{}
+	c.Apply(s, []byte(`{"type":"tool_use","toolName":"TodoWrite","toolInput":{"todos":[
+		{"id":1,"task":"testar","content":"testar","status":"in_progress"},
+		{"id":2,"task":"publicar","content":"publicar (bloqueada: espera 1)","status":"pending","blocked":true,"blockedBy":[1]},
+		{"id":3,"task":"avisar","content":"avisar (bloqueada: sem rede)","status":"pending","blocked":true,"blockReason":"sem rede"},
+		{"content":"servidor antigo","status":"pending"}]}}`))
+	want := []Task{{"testar", "in_progress", ""}, {"publicar", "pending", "blocked by testar"}, {"avisar", "pending", "blocked: sem rede"}, {"servidor antigo", "pending", ""}}
+	if !reflect.DeepEqual(s.Tasks, want) {
+		t.Errorf("%+v", s.Tasks)
+	}
+	c.Apply(s, []byte(`{"type":"history","messages":[]}`)) // o servidor reenvia o plano logo depois, se houver
+	if s.Tasks != nil {
+		t.Error("plano de antes da reconexão")
 	}
 }
 
@@ -269,13 +287,13 @@ func TestShow(t *testing.T) {
 		in   Action
 		want Show
 	}{
-		{Action{"", "Bash", map[string]any{"command": "ls\n\x1b[2Kpwd", "timeout": 5}}, Show{Kind: Run, Title: "Run command", Lang: "bash", Code: "ls\n␛[2Kpwd", Rest: "timeout: 5"}},
+		{Action{"", "Bash", map[string]any{"command": "ls\n\x1b[2Kpwd", "timeout": 5}}, Show{Kind: Run, Title: "Run command", Lang: "bash", Code: "ls\n␛[2Kpwd", Params: []Param{{"Timeout", "5s"}}}},
 		{Action{"", "Read", map[string]any{"file_path": "/a.txt"}}, Show{Kind: Read, Title: "Read file", Head: "/a.txt"}},
 		{Action{"", "Write", map[string]any{"file_path": "a.go", "content": "um\ndois"}}, Show{Kind: Write, Title: "Write file", Head: "a.go", Lang: "a.go", Code: "um\ndois"}},
 		{Action{"", "Edit", map[string]any{"file_path": "a.go", "old_string": "a\nb", "new_string": "c"}}, Show{Kind: Edit, Title: "Edit file", Head: "a.go", Lang: "diff", Code: "- a\n- b\n+ c"}},
-		{Action{"", "novo", map[string]any{"path": "x", "n": 1}}, Show{Kind: Other, Title: "Use novo", Rest: "n: 1\npath: x"}},
+		{Action{"", "novo", map[string]any{"path": "x", "n": 1}}, Show{Kind: Other, Title: "Use novo", Params: []Param{{"n", "1"}, {"path", "x"}}}},
 	} {
-		if got := x.in.Show(); got != x.want {
+		if got := x.in.Show(); !reflect.DeepEqual(got, x.want) {
 			t.Errorf("%+v, esperado %+v", got, x.want)
 		}
 	}
@@ -321,5 +339,14 @@ func TestBatch(t *testing.T) {
 	c.Apply(s, []byte(`{"type":"approval_request","id":"2","toolId":"b","tool":"Read","input":{"file_path":"/x","limit":3},"next":[{"id":"c","tool":"Bash","input":{"command":"tres"}}]}`))
 	if !s.Approval.Open() || len(s.Approval.Actions()) != 1 {
 		t.Error("uma por uma: a segunda tem que perguntar, e sozinha")
+	}
+}
+
+// O /test não passa por user_message: a hora de início vem do próprio Tester.
+func TestTesterStartsClock(t *testing.T) {
+	c, s := &Client{}, &State{Started: time.Now().Add(-time.Hour)}
+	c.Apply(s, []byte(`{"type":"tester_start","id":"r"}`))
+	if d := time.Since(s.Started); !s.Busy || d > time.Minute {
+		t.Errorf("o Tester começou há %v", d)
 	}
 }

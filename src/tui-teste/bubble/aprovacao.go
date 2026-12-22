@@ -37,7 +37,10 @@ func newReview(a *chat.Approval) review {
 	}
 	r.details = len(r.items) == 1
 	for _, v := range r.items {
-		r.natural = max(r.natural, lipgloss.Width(v.Head), lipgloss.Width(tabs(v.Code))+gutterRoom, lipgloss.Width(tabs(v.Rest)))
+		r.natural = max(r.natural, lipgloss.Width(v.Head), lipgloss.Width(tabs(v.Code))+gutterRoom, 0)
+		for _, x := range v.Params {
+			r.natural = max(r.natural, lipgloss.Width(x.Name)+2+lipgloss.Width(tabs(x.Value)))
+		}
 	}
 	return r
 }
@@ -170,10 +173,23 @@ func (m *model) request(width int) []string {
 		parts = append(parts, white.Width(width).Render(tabs(v.Head)))
 	}
 	if v.Code != "" {
-		parts = append(parts, m.panel(v.Lang, v.Code, width))
+		lang := v.Lang
+		if v.Kind == chat.Run {
+			lang = command
+		}
+		code := m.panel(lang, v.Code, width)
+		if rows := strings.Split(code, "\n"); m.height < roomy && len(rows) > 2 { // tela baixa: sem margem
+			code = strings.Join(rows[1:len(rows)-1], "\n")
+		}
+		parts = append(parts, code)
 	}
-	if v.Rest != "" {
-		parts = append(parts, white.Width(width).Render(tabs(v.Rest)))
+	if len(v.Params) > 0 && len(parts) > 0 && m.height >= roomy {
+		parts = append(parts, "")
+	}
+	for _, x := range v.Params {
+		name := fit(x.Name, width/2) + "  "
+		value := white.Width(max(1, width-lipgloss.Width(name))).Render(tabs(x.Value))
+		parts = append(parts, lipgloss.JoinHorizontal(lipgloss.Top, dim.Render(name), value))
 	}
 	return strings.Split(strings.Join(parts, "\n"), "\n")
 }

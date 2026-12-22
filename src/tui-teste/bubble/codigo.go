@@ -16,6 +16,9 @@ import (
 
 const codeBG = "\x1b[48;2;28;29;36m"
 
+// command é a linguagem de um comando: cores de bash, com "$" no lugar do nome.
+const command = "$"
+
 var fence = regexp.MustCompile("^(\\s*)(`{3,}|~{3,})\\s*([\\w+#.-]*)[^`]*$")
 
 // panel mostra código em um bloco próprio: fundo, linguagem no alto, cores, e linha comprida
@@ -66,8 +69,12 @@ func tabs(s string) string {
 
 func highlight(lang, code string) (string, string) {
 	name := filepath.Base(lang)
+	if lang == command {
+		_, painted := highlight("bash", code)
+		return "", painted
+	}
 	switch strings.ToLower(name) {
-	case "", ".", "text", "plaintext", "console", "output", "matches":
+	case "", ".", "text", "plaintext", "console", "output", "matches", "error":
 		if name == "." {
 			name = ""
 		}
@@ -111,12 +118,19 @@ func renderPanel(lang, code string, width int, numbers bool) string {
 	name, painted := highlight(chat.Visible(lang), tabs(chat.Visible(code)))
 	raw := strings.Split(painted, "\n")
 	digits := len(strconv.Itoa(len(raw)))
-	numbered := numbers && len(raw) > 1 && width >= digits+12
-	gutter := 1
-	if numbered {
-		gutter = digits + 1
+	numbered := numbers && lang != command && len(raw) > 1 && width >= digits+14
+	pad := 2 // margem dos dois lados
+	if width < 12 {
+		pad = 0
 	}
-	room := max(2, width-gutter-1)
+	gutter := pad
+	switch {
+	case numbered:
+		gutter = digits + 2
+	case lang == command:
+		gutter = pad + 2
+	}
+	room := max(2, width-gutter-pad)
 	var rows []string
 	add := func(s string) {
 		if lipgloss.Width(s) > width {
@@ -124,23 +138,30 @@ func renderPanel(lang, code string, width int, numbers bool) string {
 		}
 		rows = append(rows, codeBG+restoreBG.Replace(s)+strings.Repeat(" ", max(0, width-lipgloss.Width(s)))+"\x1b[0m")
 	}
+	add("")
 	if name != "" {
-		add(" " + blue.Render(xansi.Truncate(name, max(1, width-2), "…")))
+		style := blue
+		if name == "error" {
+			style = red
+		}
+		add(strings.Repeat(" ", pad) + style.Render(fit(name, width-2*pad)))
 	}
 	// Cada linha deve poder ser exibida isoladamente, inclusive após rolagem.
 	active := ""
 	for i, line := range raw {
 		for j, part := range strings.Split(xansi.Hardwrap(line, room, true), "\n") {
 			label := ""
-			if numbered {
-				label = strconv.Itoa(i + 1)
-			}
-			if j > 0 {
+			switch {
+			case j > 0:
 				label = "↳"
+			case numbered:
+				label = strconv.Itoa(i + 1)
+			case lang == command && i == 0:
+				label = command
 			}
-			prefix := fmt.Sprintf("%*s", gutter-1, label)
-			if label == "" || numbered {
-				prefix += " "
+			prefix := ""
+			if gutter > 0 {
+				prefix = fmt.Sprintf("%*s ", gutter-1, label)
 			}
 			add(dim.Render(prefix) + active + part)
 			for _, seq := range sgr.FindAllString(part, -1) {
@@ -152,6 +173,7 @@ func renderPanel(lang, code string, width int, numbers bool) string {
 			}
 		}
 	}
+	add("")
 	return strings.Join(rows, "\n")
 }
 

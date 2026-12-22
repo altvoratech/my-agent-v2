@@ -268,7 +268,15 @@ func (m model) click(x, y int) (tea.Model, tea.Cmd) {
 	if m.state.Approval.Open() { // clicar fora não responde
 		return m.answer(m.approval().hit(x, y)), nil
 	}
-	first := m.height - lipgloss.Height(m.footer()) + 1
+	first := m.height - lipgloss.Height(m.footer())
+	if plan := m.tasks(); plan != "" {
+		if first += lipgloss.Height(plan); y < first && y >= first-lipgloss.Height(plan) {
+			m.state.Toggle(tasksID)
+			m.layout()
+			return m, nil
+		}
+	}
+	first++ // a borda do menu
 	if rows := m.menu(); y >= first && y < first+len(rows) {
 		return m.after(m.chat.Choose(&m.state, rows[y-first].Value))
 	}
@@ -335,8 +343,6 @@ func (m *model) messages() string {
 			put(user.Width(m.width).Render(x.Text), "")
 		case "notice":
 			put(dim.Width(m.width).PaddingLeft(2).Render("· "+x.Text), "")
-		case "plan":
-			put(planView(x.Plan, m.width), "")
 		case "tester_command":
 			from := i
 			for i+1 < len(all) && all[i+1].Role == "tester_command" {
@@ -437,6 +443,9 @@ func (m *model) header() string {
 
 func (m *model) footer() string {
 	parts := []string{}
+	if plan := m.tasks(); plan != "" {
+		parts = append(parts, plan)
+	}
 	rows := []string{}
 	menu := m.menu()
 	if m.state.Picking {
@@ -532,13 +541,8 @@ func (m model) View() tea.View {
 	return v
 }
 
-func main() {
-	c, err := chat.Open(context.Background())
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-	defer c.Close()
+// newModel monta a tela; os testes usam a mesma.
+func newModel(c *chat.Client) model {
 	in := textarea.New()
 	in.Prompt, in.ShowLineNumbers, in.Placeholder = "", false, "Message · Ctrl+J for a new line"
 	look := in.Styles()
@@ -551,6 +555,16 @@ func main() {
 	in.Focus()
 	filter := textinput.New()
 	filter.Prompt, filter.Placeholder = "", "name or provider"
+	return model{chat: c, input: in, filter: filter, spin: spinner.New(spinner.WithSpinner(spinner.Dot)), view: viewport.New(), shown: new(string), done: map[string]string{}}
+}
+
+func main() {
+	c, err := chat.Open(context.Background())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	defer c.Close()
 	// Mouse andando não muda nada nesta tela; sem isto, cada passo a redesenharia.
 	still := tea.WithFilter(func(_ tea.Model, msg tea.Msg) tea.Msg {
 		if _, ok := msg.(tea.MouseMotionMsg); ok {
@@ -558,8 +572,7 @@ func main() {
 		}
 		return msg
 	})
-	s := spinner.New(spinner.WithSpinner(spinner.Dot))
-	if _, err := tea.NewProgram(model{chat: c, input: in, filter: filter, spin: s, view: viewport.New(), shown: new(string), done: map[string]string{}}, still).Run(); err != nil {
+	if _, err := tea.NewProgram(newModel(c), still).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

@@ -5,9 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"charm.land/bubbles/v2/textarea"
-	"charm.land/bubbles/v2/textinput"
-	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -18,8 +15,7 @@ var sizes = [][2]int{{40, 12}, {80, 24}, {110, 30}, {160, 50}}
 
 // sample é uma tela pronta para desenhar, sem servidor.
 func sample(w, h int) model {
-	m := model{chat: &chat.Client{Dir: "/home/x/projeto"}, view: viewport.New(), input: textarea.New(), filter: textinput.New(), shown: new(string), done: map[string]string{}}
-	next, _ := m.Update(tea.WindowSizeMsg{Width: w, Height: h})
+	next, _ := newModel(&chat.Client{Dir: "/home/x/projeto"}).Update(tea.WindowSizeMsg{Width: w, Height: h})
 	return next.(model)
 }
 

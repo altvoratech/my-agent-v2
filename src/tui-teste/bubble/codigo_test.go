@@ -45,6 +45,83 @@ func TestPanelFidelity(t *testing.T) {
 	}
 }
 
+func TestPanelPadding(t *testing.T) {
+	rows := strings.Split(xansi.Strip(renderPanel("go", "x := 1", 30, true)), "\n")
+	if len(rows) != 4 || strings.TrimSpace(rows[0]+rows[3]) != "" || strings.TrimSpace(rows[1]) != "go" || !strings.HasPrefix(rows[2], "  x := 1  ") {
+		t.Errorf("%q", rows)
+	}
+	for _, row := range strings.Split(renderPanel("go", "x := 1", 30, true), "\n") {
+		if lipgloss.Width(row) != 30 || !strings.HasPrefix(row, codeBG) {
+			t.Errorf("o fundo não cobre a linha: %q", row)
+		}
+	}
+	// Um comando mostra $, sem o nome da linguagem.
+	rows = strings.Split(xansi.Strip(renderPanel(command, "npm test\nls", 30, true)), "\n")
+	if len(rows) != 4 || !strings.HasPrefix(rows[1], "  $ npm test") || !strings.HasPrefix(rows[2], "    ls") {
+		t.Errorf("%q", rows)
+	}
+}
+
+// unwrap junta de volta o que o painel quebrou, para comparar com o original.
+func unwrap(panel string, header bool) string {
+	rows := strings.Split(xansi.Strip(panel), "\n")
+	rows = rows[1 : len(rows)-1]
+	if header {
+		rows = rows[1:]
+	}
+	return strings.Join(strings.FieldsFunc(strings.Join(rows, ""), func(r rune) bool { return r == ' ' || r == '↳' }), "")
+}
+
+func TestPanelWide(t *testing.T) {
+	for name, code := range map[string]string{
+		"comprida": strings.Repeat("abcdefghij", 500),
+		"cjk":      strings.Repeat("界面", 300),
+		"emoji":    strings.Repeat("👍🏽👩‍💻", 100),
+	} {
+		for _, width := range []int{20, 40, 120} {
+			for _, lang := range []string{"", command, "go"} {
+				out := renderPanel(lang, code, width, true)
+				for _, row := range strings.Split(out, "\n") {
+					if lipgloss.Width(row) != width {
+						t.Fatalf("%s em %d (%s): linha de %d colunas: %q", name, width, lang, lipgloss.Width(row), xansi.Strip(row))
+					}
+				}
+				if got := strings.TrimPrefix(unwrap(out, lang == "go"), "$"); got != code {
+					t.Errorf("%s em %d (%s): o texto mudou\n%q", name, width, lang, got)
+				}
+			}
+		}
+	}
+}
+
+func FuzzRenderPanel(f *testing.F) {
+	for _, code := range []string{"", "a\tb", "\x1b[2J", "界🙌👍🏽", "a\r\nb", strings.Repeat("x", 200), "\u202eabc", "e\u0301"} {
+		f.Add("go", code, 20, true)
+		f.Add("$", code, 7, false)
+	}
+	f.Fuzz(func(t *testing.T, lang, code string, width int, numbers bool) {
+		if len(code) > 4000 || len(lang) > 100 {
+			return
+		}
+		width = 4 + max(width, -width-1)%200
+		out := renderPanel(lang, code, width, numbers)
+		for _, row := range strings.Split(out, "\n") {
+			if lipgloss.Width(row) > width {
+				t.Fatalf("linha de %d colunas em %d: %q", lipgloss.Width(row), width, row)
+			}
+		}
+		if rest := sgr.ReplaceAllString(out, ""); strings.ContainsAny(rest, "\x1b\r\x07") {
+			t.Fatalf("código de terminal no painel: %q", rest)
+		}
+		// Texto simples sai inteiro, na mesma ordem.
+		if width >= 12 && !numbers && strings.IndexFunc(code, func(r rune) bool { return r < ' ' || r > '~' }) < 0 {
+			if got, want := unwrap(renderPanel("", code, width, false), false), strings.ReplaceAll(code, " ", ""); got != want {
+				t.Fatalf("%q virou %q", want, got)
+			}
+		}
+	})
+}
+
 func BenchmarkStreaming(b *testing.B) {
 	md, err := glamour.NewTermRenderer(glamour.WithStandardStyle("tokyo-night"), glamour.WithWordWrap(80))
 	if err != nil {

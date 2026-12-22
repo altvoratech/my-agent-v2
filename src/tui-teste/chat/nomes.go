@@ -162,9 +162,12 @@ func Duration(d time.Duration) string {
 // Show separa um pedido para a janela de aprovação: o que é, onde, o código e o resto.
 // Nada é cortado: quem aprova precisa poder ler tudo.
 type Show struct {
-	Kind                          Kind
-	Title, Head, Lang, Code, Rest string
+	Kind                    Kind
+	Title, Head, Lang, Code string
+	Params                  []Param
 }
+
+type Param struct{ Name, Value string }
 
 // Kind diz o tipo da ação; a tela escolhe cor e ícone por ele, e não pelo título.
 type Kind int
@@ -200,12 +203,11 @@ func (a Action) Show() Show {
 	}
 	keys := []string{}
 	for k := range a.Input {
-		if !slices.Contains(used, k) {
+		if k != "" && !slices.Contains(used, k) {
 			keys = append(keys, k)
 		}
 	}
 	slices.Sort(keys)
-	rest := []string{}
 	for _, k := range keys {
 		v, ok := a.Input[k].(string)
 		if !ok {
@@ -215,9 +217,16 @@ func (a Action) Show() Show {
 			}
 			v = string(raw)
 		}
-		rest = append(rest, k+": "+v)
+		name := k
+		if out.Kind != Other { // de ferramenta desconhecida, o argumento aparece como veio
+			name = strings.ToUpper(k[:1]) + strings.ReplaceAll(k[1:], "_", " ")
+		}
+		if out.Kind == Run && k == "timeout" && !ok {
+			v += "s" // o pi conta em segundos
+		}
+		out.Params = append(out.Params, Param{Visible(name), Visible(v)})
 	}
-	out.Head, out.Code, out.Rest = Visible(out.Head), Visible(out.Code), Visible(strings.Join(rest, "\n"))
+	out.Head, out.Code = Visible(out.Head), Visible(out.Code)
 	return out
 }
 
