@@ -105,6 +105,19 @@ Nunca commite credencial. `.env`, `data/` e a configuração local já estão no
 
 ---
 
+## Ler uma sessão antiga do agente
+
+O compact não apaga nada do `.jsonl`. O `ciel-export` lê o arquivo; não escreva script para isso:
+
+```sh
+ciel-export --format claude --dir data/sessoes < sessao.jsonl   # gera o HTML; o Markdown sai pela tela dele
+ciel-export doc toc sessao.md
+ciel-export doc search sessao.md "termo"
+ciel-export doc read sessao.md 12 13
+```
+
+---
+
 ## Abrindo um PR
 
 1. **Abra uma issue antes**, se a mudança for maior que uma correção pontual.
@@ -130,8 +143,8 @@ Nunca commite credencial. `.env`, `data/` e a configuração local já estão no
 
 ## Onde ajudar
 
-O [Roadmap do README](README.md#-roadmap--funcionalidades-futuras) lista as
-direções abertas. Duas observações honestas sobre elas:
+O [TODO](TODO.md) tem as tarefas em aberto, e o [Roadmap do README](README.md#-roadmap--funcionalidades-futuras),
+as direções. Duas observações honestas sobre elas:
 
 - **Motor multi-provider** já tem direção: o pi como processo separado, atrás de um
   servidor em Go ([ADR 0002](docs/adr/0002-pi-como-motor.md), [plano](docs/porte-go.md)). Ainda depende de um

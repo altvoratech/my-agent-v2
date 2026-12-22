@@ -13,16 +13,18 @@ tela ↔ my-agent-server (Go) ↔ motor/entrada.mjs ↔ pi (npm)
                                ciel-policy (Go)
 ```
 
-| Caminho | O que é | Estado |
-|---|---|---|
-| `src/my-agent-server/` | servidor novo, em Go | atende a TUI; falta a web e o que está em `docs/porte-go.md` |
-| `src/pi-sdk/` | instalação do pi, em versão exata | pronto |
-| `web/server/`, `src/agents/`, `src/core/` | servidor antigo: Express + SDK da Anthropic | caminho padrão até o fim do porte |
-| `tui/`, `web/client/` | telas; falam só `/api` e `/ws` | em uso |
-| `src/tui-teste/` | protótipo da TUI em Go, com Bubble Tea | escolhida; não substitui a `tui/` ainda |
+- `src/my-agent-server/`: servidor novo, em Go. `src/pi-sdk/`: instalação do pi, em versão exata.
+- `src/tui-teste/`: TUI nova, em Go. `bubble/` desenha e importa `chat/`, nunca o contrário.
+- `tui/` e `web/client/`: telas em uso. Falam só `/api` e `/ws`.
+- `web/server/`, `src/agents/`, `src/core/`: servidor antigo (Express), caminho padrão até o fim do porte.
+- Antes de mexer em arquivo compartilhado, ver quem depende dele com o `project-map`.
 
-- Decisão: `docs/adr/0002-pi-como-motor.md`.
-- Estado, dependências e "pronto quando" de cada fase: `docs/porte-go.md`. Mudou o estado de algo, atualizar lá.
+## Onde está cada coisa
+
+- O que fazer agora: [TODO.md](TODO.md). A próxima fase do porte é o `ciel_map`.
+- Estado e ordem do porte: [docs/porte-go.md](docs/porte-go.md). Mudou o estado de algo, atualizar lá.
+- Decisões: [docs/adr/](docs/adr/README.md). Sessão que decide algo termina com uma ADR de até uma página.
+- Como testar: [TESTING.md](TESTING.md). O que mudou: [CHANGELOG.md](CHANGELOG.md), uma linha por item.
 
 ## Regras do projeto
 
@@ -33,51 +35,16 @@ tela ↔ my-agent-server (Go) ↔ motor/entrada.mjs ↔ pi (npm)
 - Não trocar servidor e tela ao mesmo tempo.
 - Antes de propor ferramenta nova, procurar em `~/projetos/ciel/cmd` e `~/projetos/ciel/.artifacts`.
 - Não alterar `~/projetos/ciel`. Só usar os binários dele.
+- Já existe, não refazer: `ciel-map` (mapa para o agente), `project-map` (mapa para a pessoa), enhancer
+  (`src/agents/enhance.ts`), `/digest` e `ciel-export` (sessões e documentos grandes; não escrever script para isso).
 
-## Já existe, não refazer
+## Go
 
-| Peça | Onde | Estado |
-|---|---|---|
-| Mapa do código para o agente | `ciel-map`, no `ciel` | falta ligar no servidor Go |
-| Mapa visual para a pessoa | `project-map scan .` | pronto |
-| Enhancer, aprende com os últimos rascunhos | `src/agents/enhance.ts` | falta portar para Go |
-| Digest | `/digest` | pronto |
-| Leitura de sessões e documentos grandes | `ciel-export` | pronto |
-
-## Ordem do porte
-
-Próxima: `ciel_map`. Os detalhes estão em `docs/porte-go.md`.
-
-1. `ciel_map`
-2. Enhancer
-3. Resto da seção "Falta" de `src/my-agent-server/README.md`
-4. Tirar o Express e o SDK da Anthropic
-5. TUI definitiva em Go, com Bubble Tea, a partir de `src/tui-teste/bubble`
-
-## Comandos
-
-Na raiz:
-
-```sh
-npm test
-npm run typecheck
-```
-
-Em `src/my-agent-server`:
-
-```sh
-go build -o bin/my-agent-server . && go vet ./... && go test ./...
-node prova.mjs        # motor
-node prova-api.mjs    # rotas, comparadas com o Express
-node prova-ws.mjs     # /ws
-```
-
-Em `src/tui-teste`:
-
-```sh
-go vet ./... && go test -race ./... && go build -o bin/ ./bubble
-node bancada.mjs bubble    # modelo falso
-```
+- Não ignorar erro com `_` sem comentário dizendo o motivo.
+- Toda chamada de rede tem prazo (`context.WithTimeout`).
+- Na TUI, nada de rede ou disco dentro do `Update`. Usar `tea.Cmd`.
+- Texto da TUI em Go só em inglês. O servidor manda código; a tela escreve a frase.
+- Modelos, níveis de Thinking e IDs vêm da API, nunca de lista fixa na tela.
 
 ## Testes
 
@@ -86,37 +53,16 @@ node bancada.mjs bubble    # modelo falso
 - A porta 3001 pode estar em uso pela pessoa. Não encerrar; usar outra.
 - Encerrar só processos que você iniciou.
 
-## Go
-
-- Não ignorar erro com `_` sem comentário dizendo o motivo.
-- Toda chamada de rede tem prazo (`context.WithTimeout`).
-- Na TUI, nada de rede ou disco dentro do `Update`. Usar `tea.Cmd`.
-
 ## Git
 
-- Repositório público. Conferir o que vai no commit.
+- Repositório público. Conferir o que vai no commit. Nunca ler ou mostrar `.env`, chaves e tokens.
 - Commit e push só quando a pessoa pedir.
-- Adicionar arquivo por arquivo. Nunca `git add .` ou `git add -A`.
-- Deixar de fora mudanças que você não fez.
+- Adicionar arquivo por arquivo. Nunca `git add .` ou `git add -A`. Deixar de fora mudanças que você não fez.
 - Conventional Commits em português, um assunto por commit.
 - Sessões exportadas ficam em `data/sessoes/`, que é ignorada.
-- Nunca ler ou mostrar `.env`, chaves e tokens.
 
 ## Como responder
 
-- Português, curto e direto. Resposta primeiro.
-- Uma pergunta por mensagem, no fim.
+- Português, curto e direto. Resposta primeiro. Uma pergunta por mensagem, no fim.
 - "Não" curto pode ser sobre outro assunto. Confirmar em uma linha antes de descartar algo.
 - Pergunta não é pedido de mudança. Responder antes de editar.
-
-## Recuperar contexto de uma sessão
-
-O compact não apaga nada do `.jsonl`. Não escrever script para ler:
-
-```sh
-ciel-export --format claude --dir data/sessoes < sessao.jsonl   # gera o HTML
-# exportar o Markdown pela tela do HTML
-ciel-export doc toc sessao.md
-ciel-export doc search sessao.md "termo"
-ciel-export doc read sessao.md 12 13
-```
