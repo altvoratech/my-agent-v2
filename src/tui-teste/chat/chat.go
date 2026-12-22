@@ -52,9 +52,10 @@ type State struct {
 	Tasks           []Task // plano em andamento
 	Busy            bool
 	Approval        *Approval
-	Tools           bool   // mostrar o resultado das ferramentas
-	Picking         bool   // com o seletor aberto
-	Picker          string // o que ele escolhe: "" é o modelo; "thinking", o nível de raciocínio
+	Asking          *Asking // perguntas do modelo
+	Tools           bool    // mostrar o resultado das ferramentas
+	Picking         bool    // com o seletor aberto
+	Picker          string  // o que ele escolhe: "" é o modelo; "thinking", o nível de raciocínio
 	Started         time.Time
 	Held            time.Time // quando uma mensagem ficou no campo por causa da resposta em curso
 	Offline         bool      // a conexão caiu e está sendo refeita
@@ -96,21 +97,26 @@ func Open(ctx context.Context) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	return Connect(ctx, *base, *model, saved.Effort, cwd)
+}
+
+// Connect cria uma conversa no servidor e passa a ouvi-la.
+func Connect(ctx context.Context, base, model, effort, dir string) (*Client, error) {
 	var list struct {
 		Models []Model
 	}
-	if err := call(ctx, "GET", *base+"/api/models", &list); err != nil {
-		return nil, fmt.Errorf("my-agent-server did not respond at %s: %w", *base, err)
+	if err := call(ctx, "GET", base+"/api/models", &list); err != nil {
+		return nil, fmt.Errorf("my-agent-server did not respond at %s: %w", base, err)
 	}
 	known := []string{}
 	for _, m := range list.Models {
 		known = append(known, m.Value)
 	}
-	if !contains(known, *model) {
+	if !contains(known, model) {
 		return nil, fmt.Errorf("choose a model with -model:\n  %s", strings.Join(known, "\n  "))
 	}
-	c := &Client{base: *base, models: list.Models, Model: *model, Dir: cwd}
-	c.warn = c.setEffort(saved.Effort)
+	c := &Client{base: base, models: list.Models, Model: model, Dir: dir}
+	c.warn = c.setEffort(effort)
 	return c, c.start(ctx)
 }
 
@@ -246,6 +252,7 @@ func (c *Client) Apply(s *State, raw []byte) {
 		Ms                                                                                       int64
 		Cost, Duration                                                                           float64
 		Next                                                                                     []Action
+		Questions                                                                                []Question
 		Busy, Risk                                                                               bool
 		Messages                                                                                 []struct{ ID, Role, Content string }
 		Tools                                                                                    map[string]struct {
@@ -259,6 +266,10 @@ func (c *Client) Apply(s *State, raw []byte) {
 		return
 	}
 	role, step, _ := strings.Cut(e.Type, "_")
+	switch e.Type { // se o modelo seguiu em frente, a pergunta já foi respondida, aqui ou em outra tela
+	case "history", "assistant_start", "thinking_start", "tool_use", "tester_delta", "tester_tool", "tester_end", "approval_request", "result":
+		s.Asking = nil
+	}
 	switch e.Type {
 	case "history": // chega ao abrir e a cada reconexão: vale o que o servidor tem
 		s.Messages, s.Tasks, s.Busy, s.Offline, s.Approval = nil, nil, e.Busy, false, nil
@@ -336,6 +347,10 @@ func (c *Client) Apply(s *State, raw []byte) {
 		}
 	case "approval_request":
 		c.ask(s, &Approval{Action: Action{e.ToolID, e.Tool, e.Input}, Request: e.ID, Next: e.Next, Risk: e.Risk, Shown: time.Now()})
+	case "question_request":
+		if e.ID != "" && len(e.Questions) > 0 {
+			s.Asking = &Asking{ID: e.ID, List: e.Questions, Shown: time.Now()}
+		}
 	case "notice":
 		if e.Max > 0 {
 			e.Args = []string{strconv.Itoa(e.Attempt), strconv.Itoa(e.Max)}
@@ -472,7 +487,7 @@ func (s *State) Doing() string {
 	switch {
 	case s.stopping:
 		return "stopping"
-	case s.Approval.Open():
+	case s.Approval.Open(), s.Asking != nil:
 		return "waiting for you"
 	case last.Tool != nil:
 		return "working"

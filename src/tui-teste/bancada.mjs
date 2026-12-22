@@ -12,8 +12,7 @@ if (real) {
   const S = mkdtempSync(join(tmpdir(), "tui-teste-real-"));
   // Só estas variáveis passam, como no real.mjs: chave de API esquecida no terminal geraria cobrança.
   const env = Object.fromEntries(["PATH", "HOME", "USER", "LANG", "TMPDIR", "CIEL_DIR"].filter(k => process.env[k]).map(k => [k, process.env[k]]));
-  // ask_question fica de fora: estas telas de teste ainda não mostram perguntas.
-  Object.assign(env, { PI_CODING_AGENT_DIR: PERFIL, MY_AGENT_DIR: PERFIL, PI_OFFLINE: "1", LOG_DIR: S, MY_AGENT_TOOLS: process.env.MY_AGENT_TOOLS ?? "read" });
+  Object.assign(env, { PI_CODING_AGENT_DIR: PERFIL, MY_AGENT_DIR: PERFIL, PI_OFFLINE: "1", LOG_DIR: S, MY_AGENT_TOOLS: process.env.MY_AGENT_TOOLS ?? "read,ask_question" });
   const s = spawn(join(AQUI, "../my-agent-server/bin/my-agent-server"), ["-port", "0", "-db", join(S, "chat.db")], { cwd: D, env, stdio: ["ignore", "pipe", "ignore"] });
   process.on("SIGINT", () => {}); process.on("SIGHUP", () => tela?.kill("SIGHUP"));
   const url = await new Promise(ok => { s.stdout.once("data", d => ok(String(d).trim())); s.once("exit", () => ok("")); s.once("error", () => ok("")); });
@@ -62,6 +61,6 @@ const s = spawn(join(AQUI, "../my-agent-server/bin/my-agent-server"), ["-port", 
 process.on("SIGINT", () => {}); // a tela trata o Ctrl+C; a limpeza vem depois
 process.on("SIGHUP", () => tela?.kill("SIGHUP")); // janela fechada: encerra a tela e limpa
 const url = await new Promise((ok, mau) => { s.stdout.once("data", d => ok(String(d).trim())); s.once("exit", () => mau(new Error("o servidor não subiu"))); });
-console.log("Modelo falso. Tente: markdown | longo | leia | comando | escreva fora | /"); await new Promise(r => setTimeout(r, 900));
+console.log("Modelo falso. Tente: markdown | longo | leia | comando | escreva fora | pergunte | tarefas | /"); await new Promise(r => setTimeout(r, 900));
 const codigo = await abre(["-url", url, "-model", "falso/bancada"], D);
 s.kill("SIGTERM"); await new Promise(r => s.exitCode === null && s.signalCode === null ? s.on("exit", r) : r()); for (const x of [m, falso]) { x.close(); x.closeAllConnections(); } rmSync(S, { recursive: true, force: true }); process.exit(codigo ?? 0);

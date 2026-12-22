@@ -53,6 +53,7 @@ type model struct {
 	typed       time.Time // última letra no campo
 	esc         time.Time // primeiro Esc; o segundo, logo depois, para a resposta
 	review      review
+	quiz        quiz
 	panels      map[panelKey]string
 	panelBytes  int
 	hideNumbers bool
@@ -87,6 +88,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.done = map[string]string{}
 			m.panels = nil
 			m.panelBytes = 0
+		}
+		if m.state.Asking != nil && m.quiz.id != m.state.Asking.ID {
+			m.quiz = newQuiz(m.state.Asking, m.quiz)
+			m.state.Picking = false
+			m.filter.Reset()
 		}
 		if m.state.Approval != before || wasOpen != m.state.Approval.Open() {
 			m.review = newReview(m.state.Approval)
@@ -132,6 +138,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.state.Approval.Open() {
 			return m.answer(map[bool]string{true: "wheelup", false: "wheeldown"}[msg.Button == tea.MouseWheelUp]), nil
 		}
+		if m.state.Asking != nil {
+			return m.reply(map[bool]string{true: "wheelup", false: "wheeldown"}[msg.Button == tea.MouseWheelUp]), nil
+		}
 		m.wheel += map[bool]int{true: -3, false: 3}[msg.Button == tea.MouseWheelUp]
 		if !m.turned {
 			m.turned = true
@@ -139,6 +148,19 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, cmd
 	case tea.KeyPressMsg:
+		if m.state.Asking != nil && !m.state.Picking {
+			if msg.Text != "" {
+				return m.write(msg)
+			}
+			if msg.IsRepeat && (msg.String() == "enter" || msg.String() == "esc") {
+				return m, nil
+			}
+			switch key := msg.String(); key {
+			case "enter", "esc", "ctrl+c", "up", "down", "pgup", "pgdown":
+				return m.reply(key), nil
+			}
+			return m.write(msg)
+		}
 		if msg.String() == "ctrl+l" && !m.state.Picking {
 			m.hideNumbers = !m.hideNumbers
 			m.done = map[string]string{}
@@ -215,6 +237,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.filter, cmd = m.filter.Update(msg)
 		return m, cmd
 	}
+	if _, paste := msg.(tea.PasteMsg); paste && m.state.Asking != nil && m.writes() && !m.interrupted() {
+		return m.write(msg)
+	}
 	before := m.input.Value()
 	m.input, cmd = m.input.Update(msg)
 	if m.input.Value() != before {
@@ -267,6 +292,9 @@ func (m model) click(x, y int) (tea.Model, tea.Cmd) {
 	}
 	if m.state.Approval.Open() { // clicar fora não responde
 		return m.answer(m.approval().hit(x, y)), nil
+	}
+	if m.state.Asking != nil {
+		return m.reply(m.question().hit(x, y)), nil
 	}
 	first := m.height - lipgloss.Height(m.footer())
 	if plan := m.tasks(); plan != "" {
@@ -534,6 +562,8 @@ func (m model) View() tea.View {
 			*m.shown = m.over(m.picker())
 		} else if m.state.Approval.Open() {
 			*m.shown = m.over(m.approval())
+		} else if m.state.Asking != nil {
+			*m.shown = m.over(m.question())
 		}
 	}
 	v := tea.NewView(*m.shown)
