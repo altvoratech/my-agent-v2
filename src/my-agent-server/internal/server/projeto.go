@@ -30,6 +30,10 @@ func (h *hub) routes(mux *http.ServeMux, init func() error) {
 	handle("GET /api/projects", h.projects)
 	handle("GET /api/browse", browse)
 	handle("GET /api/files", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("all") == "1" {
+			respond(w, 200, object{"files": listFiles(r.Context(), h.folder(r))})
+			return
+		}
 		out, err := git(r.Context(), h.folder(r), "ls-files")
 		if err != nil {
 			respond(w, 200, object{"files": []string{}, "error": err.Error()})
@@ -52,6 +56,37 @@ func (h *hub) routes(mux *http.ServeMux, init func() error) {
 		}
 		respond(w, 200, object{"diff": out[0].text, "status": out[1].text, "numstat": out[2].text})
 	})
+}
+
+const maxFiles = 20000
+
+// listFiles inclui os arquivos novos e respeita o .gitignore. Fora do git, anda
+// pela pasta sem entrar em pastas ocultas nem em node_modules.
+func listFiles(ctx context.Context, cwd string) []string {
+	files := []string{}
+	// -z: sem ele o git escreve nomes com acento em código.
+	if out, err := git(ctx, cwd, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"); err == nil {
+		files = strings.FieldsFunc(out, func(c rune) bool { return c == 0 })
+		return files[:min(len(files), maxFiles)]
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	_ = filepath.WalkDir(cwd, func(path string, d os.DirEntry, err error) error {
+		if ctx.Err() != nil || len(files) >= maxFiles {
+			return filepath.SkipAll
+		}
+		if err != nil || path == cwd {
+			return nil
+		}
+		if d.IsDir() && (strings.HasPrefix(d.Name(), ".") || d.Name() == "node_modules") {
+			return filepath.SkipDir
+		}
+		if rel, err := filepath.Rel(cwd, path); err == nil && !d.IsDir() {
+			files = append(files, rel)
+		}
+		return nil
+	})
+	return files
 }
 
 func git(ctx context.Context, cwd string, args ...string) (string, error) {
