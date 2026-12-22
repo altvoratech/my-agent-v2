@@ -40,7 +40,7 @@ type WsStore = {
   messages: UIMessage[]
   todos: Todo[]
   status: "idle" | "streaming" | "thinking"
-  lastResult: { cost?: number; inputTokens?: number; outputTokens?: number } | null
+  lastResult: { cost?: number; billing?: string; inputTokens?: number; outputTokens?: number } | null
   pendingApproval: PendingApproval | null
   pendingQuestion: PendingQuestion | null
   // "ready" só depois do histórico: antes disso ele apagaria a mensagem recém-enviada
@@ -208,7 +208,7 @@ export function createWsClient(chatId: string) {
       case "tool_result":
         setStore(produce((s) => {
           const t = s.messages.find((m) => m.id === msg.toolId)?.tool
-          if (t) Object.assign(t, { running: false, ok: msg.ok, ms: msg.ms, error: msg.error })
+          if (t) Object.assign(t, { running: false, ok: msg.ok, ms: msg.ms, error: msg.error, output: msg.output })
         }))
         break
 
@@ -234,6 +234,7 @@ export function createWsClient(chatId: string) {
           s.pendingQuestion = null
           s.lastResult = {
             cost: msg.cost,
+            billing: msg.billing,
             inputTokens: msg.inputTokens,
             outputTokens: msg.outputTokens,
           }

@@ -1,5 +1,5 @@
-import { createSignal, createEffect, createMemo, onCleanup, For, Show } from "solid-js"
-import { describeTool, duration } from "../toolLine"
+import { createSignal, createEffect, createMemo, on, onCleanup, For, Show } from "solid-js"
+import { describeTool, duration, shorten, toolDetail, type DetailLine } from "../toolLine"
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/solid"
 import { decodePasteBytes, stripAnsiSequences } from "@opentui/core"
 import type { InputRenderable, KeyBinding, PasteEvent, ScrollBoxRenderable, TextareaRenderable } from "@opentui/core"
@@ -113,11 +113,29 @@ function MessageItem(props: { msg: UIMessage; spinner: string; showThinking: boo
 }
 
 // Uma linha por ferramenta; as seguidas ficam juntas, sem espaço entre elas.
-function ToolItem(props: { msg: UIMessage; spinner: string; cwd: string; last: boolean }) {
+function ToolItem(props: { msg: UIMessage; spinner: string; cwd: string; last: boolean; showAll: boolean }) {
+  const renderer = useRenderer()
   const call = () => props.msg.tool!
   const line = () => describeTool(call(), props.cwd)
   const failed = () => call().ok === false
   const meta = () => [line().meta, duration(call().ms)].filter(Boolean).join(" · ")
+  // Ctrl+O mostra um resumo de todas; o clique abre ou fecha só esta, inteira.
+  const [own, setOwn] = createSignal<boolean | undefined>()
+  createEffect(on(() => props.showAll, () => setOwn(undefined)))
+  const full = () => own() === true
+  const open = () => own() ?? props.showAll
+  const detail = createMemo(() => {
+    if (!open()) return []
+    const list = toolDetail(call())
+    return full() ? list : shorten(list, call().name === "Bash")
+  })
+  const click = () => {
+    if (renderer.getSelection()?.getSelectedText()) return // estava copiando texto
+    setOwn(!full())
+  }
+  const color = (kind: DetailLine["kind"]) =>
+    kind === "add" ? COLOR.assistant : kind === "del" ? COLOR.system : kind === "cmd" ? COLOR.tool : kind === "note" ? COLOR.muted : COLOR.dim
+  const mark = (kind: DetailLine["kind"]) => (kind === "add" ? "+ " : kind === "del" ? "- " : kind === "cmd" ? "$ " : "  ")
   return (
     <box
       flexDirection="column"
@@ -126,6 +144,7 @@ function ToolItem(props: { msg: UIMessage; spinner: string; cwd: string; last: b
       paddingLeft={1}
       border={["left"]}
       borderColor={failed() ? COLOR.system : COLOR.tool}
+      onMouseUp={click}
     >
       <box flexDirection="row" gap={1} height={1} width="100%">
         <text flexShrink={0} fg={failed() ? COLOR.system : call().ok ? COLOR.assistant : COLOR.dim}>
@@ -137,13 +156,23 @@ function ToolItem(props: { msg: UIMessage; spinner: string; cwd: string; last: b
         <box flexGrow={1} flexBasis={0} maxWidth={line().target.length} height={1} overflow="hidden">
           <text height={1} wrapMode="none" fg={COLOR.text}>{line().target}</text>
         </box>
-        <text flexShrink={0} fg={COLOR.dim}>{meta()}</text>
+        <text flexShrink={0} fg={COLOR.dim}>{[meta(), open() ? "▾" : "▸"].filter(Boolean).join(" ")}</text>
       </box>
-      <Show when={failed() && call().error}>
+      <Show when={!open() && failed() && call().error}>
         <box paddingLeft={2}>
           <text wrapMode="word" fg={COLOR.system}>{call().error}</text>
         </box>
       </Show>
+      <For each={detail()}>
+        {(l) => (
+          <box paddingLeft={2} flexDirection="row" width="100%">
+            <text flexShrink={0} fg={color(l.kind)}>{mark(l.kind)}</text>
+            <box flexGrow={1} flexBasis={0} height={full() ? undefined : 1} overflow="hidden">
+              <text wrapMode={full() ? "char" : "none"} fg={color(l.kind)}>{l.text || " "}</text>
+            </box>
+          </box>
+        )}
+      </For>
     </box>
   )
 }
@@ -197,8 +226,13 @@ const MODEL_CTX: Record<string, number> = {
   "claude-haiku-4-5-20251001": 200_000,
 }
 
+// Na assinatura o valor é só uma estimativa: nada é cobrado por token.
+const BILLING: Record<string, string> = { plan: " · assinatura", extra: " · uso extra" }
+const costText = (r: { cost?: number; billing?: string } | null) =>
+  r?.cost ? `${r.billing === "plan" ? "≈" : ""}$${r.cost.toFixed(4)}${BILLING[r.billing ?? ""] ?? ""}` : ""
+
 function ContextSidebar(props: {
-  lastResult: { cost?: number; inputTokens?: number; outputTokens?: number } | null
+  lastResult: { cost?: number; billing?: string; inputTokens?: number; outputTokens?: number } | null
   model: string
 }) {
   const maxCtx = () =>
@@ -242,7 +276,7 @@ function ContextSidebar(props: {
       </Show>
       <Show when={hasCost()}>
         <box height={1} />
-        <text fg={COLOR.muted}>${props.lastResult!.cost!.toFixed(4)}</text>
+        <text fg={COLOR.muted}>{costText(props.lastResult)}</text>
       </Show>
     </box>
   )
@@ -610,6 +644,7 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
   // Mostrar/ocultar o raciocínio (thinking) já concluído — toggle global (Ctrl+R).
   // Enquanto o agente pensa, o bloco aparece ao vivo; ao terminar, colapsa num resumo.
   const [showThinking, setShowThinking] = createSignal(false)
+  const [showTools, setShowTools] = createSignal(false) // resultado das ferramentas (Ctrl+O)
 
   // Histórico de mensagens enviadas, navegável com ↑/↓ quando o input está vazio.
   let sent: string[] = []
@@ -655,6 +690,7 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
     { value: "test", label: "Rodar tester", hint: "/test" },
     { value: "digest", label: "Salvar digest da conversa", hint: "/digest" },
     { value: "thinking", label: "Mostrar/ocultar raciocínio", hint: "Ctrl+R" },
+    { value: "tools", label: "Mostrar/ocultar resultado das ferramentas", hint: "Ctrl+O" },
     { value: "back", label: "Voltar à lista de chats", hint: "ESC" },
     { value: "exit", label: "Sair do my-agent", hint: "/exit" },
   ]
@@ -700,6 +736,9 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
         setShowThinking((v) => !v)
         showToast(showThinking() ? "Raciocínio visível" : "Raciocínio oculto", "info")
         break
+      case "tools":
+        setShowTools((v) => !v)
+        break
       case "back":
         props.onBack()
         break
@@ -718,6 +757,7 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
     { value: "test", label: "/test", hint: "rodar tester" },
     { value: "digest", label: "/digest", hint: "salvar resumo em HTML" },
     { value: "thinking", label: "/thinking", hint: "mostrar/ocultar raciocínio" },
+    { value: "tools", label: "/tools", hint: "mostrar/ocultar resultados (Ctrl+O)" },
     { value: "back", label: "/back", hint: "voltar à lista" },
     { value: "exit", label: "/exit", hint: "encerrar e fechar" },
   ]
@@ -815,6 +855,7 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
     if (k.ctrl && k.name === "t") return openTheme()
     if (k.ctrl && k.name === "p") return setDialog("commands")
     if (k.ctrl && k.name === "r") return setShowThinking((v) => !v)
+    if (k.ctrl && k.name === "o") return setShowTools((v) => !v)
     // Slash autocomplete aberto: ↑↓ navegam o popup, Tab completa o nome.
     if (slashOpen()) {
       const plain = !k.shift && !k.meta && !k.ctrl
@@ -898,7 +939,7 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
   }
 
   const costLabel = () =>
-    store.lastResult?.cost ? `$${store.lastResult.cost.toFixed(4)}` : ""
+    costText(store.lastResult)
   const tokensLabel = () => {
     const r = store.lastResult
     if (!r?.inputTokens && !r?.outputTokens) return ""
@@ -930,7 +971,7 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
                 when={msg.tool}
                 fallback={<MessageItem msg={msg} spinner={spinner()} showThinking={showThinking()} />}
               >
-                <ToolItem msg={msg} spinner={spinner()} cwd={props.cwd} last={!store.messages[i() + 1]?.tool} />
+                <ToolItem msg={msg} spinner={spinner()} cwd={props.cwd} last={!store.messages[i() + 1]?.tool} showAll={showTools()} />
               </Show>
             )}
           </For>
