@@ -19,10 +19,7 @@ No TUI:
 
 - **Tema Nord:** o cinza dos textos de apoio quase some no fundo dos diálogos (`tui/theme.ts`). Conferir
   os outros temas junto.
-- **Letra que sobra:** o `y`/`n` da aprovação também cai no campo de mensagem (`tui/screens/ChatScreen.tsx`).
 - **Referência visual:** olhar o TUI do pi em busca de ideias, sem trocar o nosso.
-- **Aprovação de `bash` comprido:** o comando aparece inteiro e, em janela baixa, pode empurrar os botões
-  para fora da tela.
 - **Reconexão com o Express:** ele não informa se há turno em andamento, então o TUI pode mostrar "pronto"
   até chegar o próximo evento.
 

@@ -12,6 +12,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 - **`src/my-agent-server` (Go, em porte)** — servidor que vai substituir o Express, com o pi 1.11.0 como motor instalado e nunca editado ([ADR 0002](docs/adr/0002-pi-como-motor.md)). Atende o TUI pelas mesmas rotas `/api/chats*`, de projeto e git, e pelo mesmo `/ws`, com aprovação, retomada de conversa e troca de modelo. O Express continua sendo o caminho padrão.
 - **Trava de leitura no motor** — o `read` recusa arquivos com nome de segredo (`.env`, chaves, `auth.json`, `.ssh`) e pergunta antes de ler fora do projeto.
+- **Servidor Go: `bash`, perguntas, tarefas e `/test`** — `bash` pergunta a cada comando, nega os que citam arquivo de segredo e não recebe as chaves do ambiente. `ask_question` e `tasklist` usam o cartão e o painel que a TUI já tinha. O Tester roda num motor à parte, sem ferramenta de escrita, e o relatório não sai mais com os blocos colados.
+- **TUI: ferramentas em uma linha** — `✓ Ler README.md 1–220`, `$ npm test 3.2s`, em vez de três linhas com JSON. As seguidas ficam juntas, e a que falha mostra o motivo. O ✓/✗ e o tempo dependem do servidor Go; com o Express aparece um ponto neutro.
+- **TUI: cartão de pergunta completo** — responde todas as perguntas (antes só a primeira), mostra a descrição das opções, aceita resposta escrita e Esc pula. Ctrl+C para o turno mesmo com um cartão aberto.
 - **Log do servidor Go no formato do Express** — `my-agent-server.log` e `.jsonl`, separados do `app.jsonl` para não misturar com a medição do portão de delegação. Acrescenta tokens, custo, duração e quem aprovou.
 - **`/digest`** — resumo da conversa em HTML (turnos, ferramentas, tokens, custo e decisões), no TUI e no terminal. Só no servidor Go; com o Express o TUI avisa que não há.
 - **Provas do servidor Go** — `prova.mjs` (motor), `prova-api.mjs` (cada rota comparada com o Express) e `prova-ws.mjs`, todas com modelo falso, perfil e bancos temporários.
@@ -48,6 +51,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ### Corrigido
 
+- **TUI: painel de tarefas e aprovação em janela baixa** — o painel não sobrepõe mais as linhas, e um comando comprido não empurra os botões para fora: o card avisa quantas linhas não couberam. A tecla da aprovação (`y`/`n`) não cai mais no campo de mensagem.
 - **TUI: mensagem perdida com a conexão caída** — o envio era descartado em silêncio, mas a mensagem aparecia na tela como enviada.
 - **TUI: "pronto" antes da hora** — o fim de um bloco de texto era tratado como fim do turno, e um Ctrl+C nesse intervalo fechava o app. Agora só o `result` encerra; durante o turno, o primeiro Ctrl+C para e um segundo em até 3 s fecha.
 - **TUI: menu `/` e cabeçalho sobrepostos** — em janela baixa o layout espremia os blocos fixos e as linhas caíam umas sobre as outras. Agora quem cede espaço é a conversa. O cartão de aprovação mostra menos linhas do diff e diz quantas faltam.
