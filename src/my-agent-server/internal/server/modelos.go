@@ -29,24 +29,30 @@ func (h *hub) models(w http.ResponseWriter, r *http.Request) {
 		}
 		items := []object{}
 		for _, m := range list {
-			value := m.Provider + "/" + m.ID
-			if h.model != "" && h.model != value {
+			if h.model != "" && h.model != m.Provider+"/"+m.ID {
 				continue
 			}
-			group := m.Provider
-			if m.Provider == "anthropic" {
-				// Aviso do próprio pi: fora do Claude Code, nem a conta usa o limite do plano.
-				group += " · cobrado por token"
-			}
-			item := object{"value": value, "label": m.Name, "group": group, "context": m.Context}
-			if m.Context > 0 {
-				item["hint"] = fmt.Sprintf("%dk", m.Context/1000)
-			}
-			items = append(items, item)
+			items = append(items, modelItem(m))
 		}
 		h.menu.items, h.menu.until = items, time.Now().Add(30*time.Second)
 	}
 	respond(w, 200, object{"models": h.menu.items})
+}
+
+// modelItem mostra um modelo como o motor o descreve; a tela não tem lista própria.
+func modelItem(m rpc.Model) object {
+	item := object{"value": m.Provider + "/" + m.ID, "provider": m.Provider, "id": m.ID, "label": m.Name, "group": m.Provider, "context": m.Context, "thinking": m.Thinking}
+	if m.Thinking == nil {
+		item["thinking"] = []string{}
+	}
+	if m.Provider == "anthropic" {
+		// Aviso do próprio pi: fora do Claude Code, nem a conta usa o limite do plano.
+		item["group"], item["billing"] = m.Provider+" · cobrado por token", "per_token"
+	}
+	if m.Context > 0 {
+		item["hint"] = fmt.Sprintf("%dk", m.Context/1000)
+	}
+	return item
 }
 
 // askModels liga um motor só para perguntar; a sessão vazia não deixa arquivo.

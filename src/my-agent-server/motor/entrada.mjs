@@ -5,6 +5,8 @@ const POL = join(process.env.CIEL_DIR ?? join(homedir(), "projetos/ciel"), ".art
 import { existsSync, realpathSync } from "node:fs"; import { sep } from "node:path";
 // Resolve o caminho como o próprio read do pi (~, file://, acentos), para a trava olhar o mesmo arquivo.
 const { readCandidates } = await import(join(PI, "../core/tools/path-utils.js"));
+// Os níveis de raciocínio mudam por modelo; quem sabe quais valem é o pi.
+const { getSupportedThinkingLevels } = await import(join(PI, "../../../pi-ai/dist/models.js"));
 const FERRAMENTAS = process.env.MY_AGENT_TOOLS ?? "read,write,bash,ask_question,tasklist";
 if (!/^[a-z_]+(,[a-z_]+)*$/.test(FERRAMENTAS)) throw new Error("MY_AGENT_TOOLS inválida");
 const SEGREDO = /(^|\/)(\.env(\.(?!example$|sample$|template$)[^/]*)?|\.?credentials(\.json)?|auth\.json|\.(npmrc|netrc|pgpass|git-credentials)|id_(rsa|dsa|ecdsa|ed25519)|[^/]+\.(pem|key|p12|pfx))$|\/\.(ssh|aws|gnupg|kube)(\/|$)/i;
@@ -51,7 +53,7 @@ linhas(process.stdin, c => {
 linhas(pi.stdout, async r => {
   if (r.type === "response" && consultas.has(r.id)) { const id = consultas.get(r.id); consultas.delete(r.id);
     if (!r.success || !estado) return go({ type: "response", id, command: "get_web_state", success: false, error: r.error ?? "ponte ausente" });
-    return go({ type: "response", id, command: "get_web_state", success: true, data: { mode: estado.modo, models: r.data.models.map(({ provider, id, name, contextWindow }) => ({ provider, id, name, contextWindow })), tools: estado.tools.map(t => ({ ...t, active: estado.ativas.includes(t.name), mayRequireApproval: t.name !== "read" })) } }); }
+    return go({ type: "response", id, command: "get_web_state", success: true, data: { mode: estado.modo, models: r.data.models.map(m => ({ provider: m.provider, id: m.id, name: m.name, contextWindow: m.contextWindow, thinking: getSupportedThinkingLevels(m) })), tools: estado.tools.map(t => ({ ...t, active: estado.ativas.includes(t.name), mayRequireApproval: t.name !== "read" })) } }); }
   if (r.type === "extension_ui_request" && r.method === "setStatus" && r.statusKey === "ciel") { estado = JSON.parse(r.statusText); return; }
   if (r.type === "extension_ui_request" && r.method === "input" && r.title === "ciel:question") { questoes.add(r.id); return go({ type: r.type, id: r.id, method: "question", args: { questions: JSON.parse(r.placeholder) } }); }
   if (r.type === "extension_ui_request" && r.method === "input" && r.title === "ciel:tool_call") {

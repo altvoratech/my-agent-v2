@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 )
@@ -32,7 +31,7 @@ func (r *room) test(ctx context.Context, a ask) error {
 	}()
 	state, err := h.connect(setup, c)
 	if err != nil {
-		return fmt.Errorf("o motor do Tester não abriu: %w", err)
+		return failure("tester_engine_failed", err.Error())
 	}
 	r.mu.Lock()
 	if a.model == "" {

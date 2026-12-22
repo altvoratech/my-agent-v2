@@ -37,6 +37,8 @@ type Model struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Context  int    `json:"contextWindow,omitempty"`
+	// Thinking lista os níveis que o pi aceita neste modelo; só "off" quer dizer que não raciocina.
+	Thinking []string `json:"thinking,omitempty"`
 }
 
 type WebState struct {

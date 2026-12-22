@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -156,7 +155,7 @@ func (h *hub) socket(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		if err = h.receive(p, raw); err != nil {
-			p.send(packet(object{"type": "error", "error": err.Error()}))
+			p.send(packet(problemEvent(err)))
 		}
 	}
 	h.mu.Lock()
@@ -180,7 +179,7 @@ func (h *hub) receive(p *peer, raw []byte) error {
 		Images                                                                  []json.RawMessage
 	}
 	if json.Unmarshal(raw, &in) != nil || !validID.MatchString(in.ChatID) {
-		return errors.New("Invalid message format")
+		return failure("bad_message")
 	}
 	r := h.room(in.ChatID)
 	switch in.Type {
@@ -194,11 +193,11 @@ func (h *hub) receive(p *peer, raw []byte) error {
 		r.mu.Unlock()
 	case "approval":
 		if c := r.asked(); c == nil || !c.decide(in.ID, in.Approved) {
-			return errors.New("essa aprovação não está mais aberta")
+			return failure("approval_closed")
 		}
 	case "question_answer":
 		if c := r.asked(); c == nil || !c.respond(in.ID, in.Answers) {
-			return errors.New("essa pergunta não está mais aberta")
+			return failure("question_closed")
 		}
 	case "command":
 		if in.Name == "test" {
@@ -209,19 +208,19 @@ func (h *hub) receive(p *peer, raw []byte) error {
 			return r.push(p, ask{test: true, content: in.Args, model: in.Model, cwd: cwd})
 		}
 		if in.Name != "compact" {
-			return fmt.Errorf("/%s ainda não existe neste servidor", in.Name)
+			return failure("unknown_command", in.Name)
 		}
 		return r.push(p, ask{compact: true})
 	case "chat":
 		if len(in.Images) > 0 {
-			return errors.New("imagens ainda não funcionam neste servidor")
+			return failure("images_unsupported")
 		}
 		if strings.TrimSpace(in.Content) == "" {
-			return errors.New("mensagem vazia")
+			return failure("empty_message")
 		}
 		var found int
 		if h.talks.QueryRow(`SELECT 1 FROM chats WHERE id=?`, in.ChatID).Scan(&found) != nil {
-			return errors.New("conversa não encontrada")
+			return failure("chat_not_found")
 		}
 		cwd, err := h.workdir(in.ChatID, in.CWD)
 		if err != nil {
@@ -252,7 +251,7 @@ func (h *hub) workdir(chat, cwd string) (string, error) {
 	}
 	path, err := filepath.EvalSymlinks(cwd)
 	if err != nil || !filepath.IsAbs(path) {
-		return "", fmt.Errorf("Diretório não encontrado: %s", cwd)
+		return "", failure("folder_not_found", cwd)
 	}
 	if info, err := os.Stat(path); err != nil || !info.IsDir() {
 		path = filepath.Dir(path)
@@ -321,13 +320,13 @@ func (r *room) push(p *peer, a ask) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.gone {
-		return errors.New("conversa apagada")
+		return failure("chat_deleted")
 	}
 	said := !a.compact && !a.test
 	if said {
 		if err := r.h.say(a.id, r.id, "user", a.content, ""); err != nil {
 			log.Print("gravar mensagem: ", err)
-			return errors.New("não foi possível gravar a mensagem; ela não foi enviada")
+			return failure("message_not_saved")
 		}
 	}
 	r.peers[p] = true
@@ -392,7 +391,7 @@ func (r *room) step() bool {
 	}
 	if err := serve(ctx, a); err != nil {
 		if ctx.Err() == nil {
-			r.problem(err.Error())
+			r.problem(err)
 		}
 		r.broadcast(object{"type": "result", "success": false})
 	}
@@ -424,7 +423,7 @@ func (r *room) serve(ctx context.Context, a ask) error {
 	c.op.Lock()
 	defer c.release()
 	if c.busy {
-		return errors.New("conversa ocupada em outra tela")
+		return failure("chat_busy")
 	}
 	if c.cwd != a.cwd {
 		// O pi prende a sessão à pasta: pasta nova, sessão nova, com o histórico junto.
@@ -438,12 +437,12 @@ func (r *room) serve(ctx context.Context, a ask) error {
 	mode := c.mode
 	state, err := h.connect(setup, c)
 	if err != nil {
-		return fmt.Errorf("o motor não abriu: %w", err)
+		return failure("engine_failed", err.Error())
 	}
 	fresh := c.revision == nil
 	if a.compact {
 		if fresh {
-			return errors.New("ainda não há conversa para compactar")
+			return failure("nothing_to_compact")
 		}
 		long, end := context.WithTimeout(ctx, 5*time.Minute)
 		defer end()
@@ -453,7 +452,7 @@ func (r *room) serve(ctx context.Context, a ask) error {
 		if err = h.save(c, ""); err != nil {
 			return err
 		}
-		r.broadcast(object{"type": "notice", "level": "success", "text": "Contexto compactado"})
+		r.broadcast(object{"type": "notice", "level": "success", "code": "compacted", "text": "Contexto compactado"})
 		r.broadcast(object{"type": "result", "success": true})
 		return nil
 	}
@@ -498,7 +497,7 @@ func choose(ctx context.Context, client *rpc.Client, state session.State, want s
 		}
 	}
 	if want == "" {
-		return "", errors.New("nenhum modelo configurado no motor")
+		return "", failure("no_model")
 	}
 	info, err := client.WebState(ctx)
 	if err != nil {
@@ -508,9 +507,9 @@ func choose(ctx context.Context, client *rpc.Client, state session.State, want s
 	if i < 0 {
 		_, id, _ := strings.Cut(want, "/")
 		if j := slices.IndexFunc(info.Models, func(m rpc.Model) bool { return m.ID == id }); j >= 0 {
-			return "", fmt.Errorf("o modelo %s não existe; você quis dizer %s/%s?", want, info.Models[j].Provider, id)
+			return "", failure("model_suggestion", want, info.Models[j].Provider+"/"+id)
 		}
-		return "", fmt.Errorf("o modelo %s não existe ou o seu login não libera", want)
+		return "", failure("model_not_found", want)
 	}
 	m := info.Models[i]
 	return m.Provider + "/" + m.ID, client.SetModel(ctx, m.Provider, m.ID)
@@ -544,9 +543,9 @@ func (r *room) store(id, role, content, agent string) {
 	}
 }
 
-func (r *room) problem(text string) {
-	r.store(uuid(), "error", text, "")
-	r.broadcast(object{"type": "error", "error": text})
+func (r *room) problem(err error) {
+	r.store(uuid(), "error", err.Error(), "")
+	r.broadcast(problemEvent(err))
 }
 
 func (r *room) start(b *block) []byte {
@@ -683,21 +682,21 @@ func (r *room) translate(t *turn, kind string, v any) error {
 		r.mu.Lock()
 		r.waiting = nil
 		if text("outcome") == "cancel" && text("by") == "none" {
-			r.tell(object{"type": "notice", "level": "info", "text": "A aprovação expirou e a ação foi negada"})
+			r.tell(object{"type": "notice", "level": "info", "code": "approval_expired", "text": "A aprovação expirou e a ação foi negada"})
 		}
 		r.mu.Unlock()
 	case "provider_retry":
 		if text("phase") == "start" {
-			r.broadcast(object{"type": "notice", "level": "info", "text": fmt.Sprintf("O provedor falhou; tentativa %v de %v", e["attempt"], e["maxAttempts"])})
+			r.broadcast(object{"type": "notice", "level": "info", "code": "provider_retry", "attempt": e["attempt"], "max": e["maxAttempts"], "text": fmt.Sprintf("O provedor falhou; tentativa %v de %v", e["attempt"], e["maxAttempts"])})
 		}
 	case "session_compact":
 		if text("phase") == "end" {
-			r.broadcast(object{"type": "notice", "level": "success", "text": "Contexto compactado"})
+			r.broadcast(object{"type": "notice", "level": "success", "code": "compacted", "text": "Contexto compactado"})
 		}
 	case "turn_error":
 		r.failed = true
 		r.close()
-		r.problem(text("error"))
+		r.problem(coded{text: text("error")})
 	case "turn_end":
 		r.failed = text("outcome") != "ok"
 		r.close()
@@ -736,22 +735,32 @@ func (r *room) wait(v object) {
 func (r *room) tasks(list []tasklist.Task) {
 	todos := []object{}
 	for _, task := range list {
-		text, status := task.Content, task.Status
-		if status == tasklist.Blocked {
-			why := task.BlockReason
-			if why == "" {
-				why = strings.Trim(strings.ReplaceAll(fmt.Sprint(task.BlockedBy), " ", ", "), "[]")
-				why = "espera " + why
-			}
-			text, status = text+" (bloqueada: "+why+")", tasklist.Pending
-		}
-		todos = append(todos, object{"content": text, "status": status})
+		todos = append(todos, todo(task))
 	}
 	v := object{"type": "tool_use", "toolName": "TodoWrite", "toolId": uuid(), "toolInput": object{"todos": todos}}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.tell(v)
 	r.plan = packet(v)
+}
+
+// todo leva o texto pronto das telas atuais ("content") e os dados soltos, para a tela que escreve o seu.
+func todo(task tasklist.Task) object {
+	v := object{"content": task.Content, "status": task.Status, "task": task.Content, "id": task.ID}
+	if task.Status != tasklist.Blocked {
+		return v
+	}
+	why := task.BlockReason
+	if why == "" {
+		why = "espera " + strings.Trim(strings.ReplaceAll(fmt.Sprint(task.BlockedBy), " ", ", "), "[]")
+	} else {
+		v["blockReason"] = why
+	}
+	if len(task.BlockedBy) > 0 {
+		v["blockedBy"] = task.BlockedBy
+	}
+	v["content"], v["status"], v["blocked"] = task.Content+" (bloqueada: "+why+")", tasklist.Pending, true
+	return v
 }
 
 func (r *room) toolStart(turn, call, name string, input object) {
@@ -784,6 +793,9 @@ func (r *room) toolEnd(call string, e event, output string) {
 	v := object{"type": "tool_result", "toolId": r.calls[call], "ok": !failed, "ms": e["ms"], "output": output}
 	if failed {
 		v["error"] = why(name, output)
+		if by := denied(output); by != "" {
+			v["denied"] = by
+		}
 	}
 	r.broadcast(v)
 }
@@ -836,6 +848,9 @@ func (r *room) used() object {
 			v["ok"], v["ms"], v["output"] = !failed.Bool, ms.Int64, output
 			if failed.Bool {
 				v["error"] = why(name, output)
+				if by := denied(output); by != "" {
+					v["denied"] = by
+				}
 			}
 		} else {
 			v["running"] = r.busy
