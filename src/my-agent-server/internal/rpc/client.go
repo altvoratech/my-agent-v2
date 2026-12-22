@@ -22,15 +22,16 @@ type Options struct {
 }
 
 type command struct {
-	ID        string `json:"id"`
-	Type      string `json:"type"`
-	Message   string `json:"message,omitempty"`
-	Mode      string `json:"mode,omitempty"`
-	Provider  string `json:"provider,omitempty"`
-	ModelID   string `json:"modelId,omitempty"`
-	Level     string `json:"level,omitempty"`
-	Decision  string `json:"decision,omitempty"`
-	Cancelled bool   `json:"cancelled,omitempty"`
+	ID        string            `json:"id"`
+	Type      string            `json:"type"`
+	Message   string            `json:"message,omitempty"`
+	Mode      string            `json:"mode,omitempty"`
+	Provider  string            `json:"provider,omitempty"`
+	ModelID   string            `json:"modelId,omitempty"`
+	Level     string            `json:"level,omitempty"`
+	Decision  string            `json:"decision,omitempty"`
+	Cancelled bool              `json:"cancelled,omitempty"`
+	Answers   map[string]string `json:"answers,omitempty"`
 }
 
 type record struct {

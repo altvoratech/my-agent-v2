@@ -53,6 +53,7 @@ type chat struct {
 	// op serializes startup, changes to the session and turn admission.
 	op                         sync.Mutex
 	client                     *rpc.Client
+	tester                     bool // motor do /test
 	saved, resumed, lost, busy bool
 	revision                   os.FileInfo
 	file                       string
@@ -61,6 +62,7 @@ type chat struct {
 	mu        sync.Mutex
 	cancel    context.CancelCauseFunc
 	pending   *approval
+	asking    *question
 	seq, turn int
 	events    []event
 	observers map[chan event]bool
@@ -176,7 +178,12 @@ func (h *hub) connect(ctx context.Context, c *chat) (session.State, error) {
 		if err != nil {
 			return state, err
 		}
-		c.client, err = rpc.StartWeb(h.entry, c.cwd, p.Profile, dir, c.sid)
+		if c.tester {
+			// Pasta própria: o Tester não aparece entre as conversas nem no digest delas.
+			c.client, err = rpc.StartTester(h.entry, c.cwd, p.Profile, filepath.Join(p.Profile, "tester"), c.sid, testerPrompt)
+		} else {
+			c.client, err = rpc.StartWeb(h.entry, c.cwd, p.Profile, dir, c.sid)
+		}
 		if err != nil {
 			return state, err
 		}

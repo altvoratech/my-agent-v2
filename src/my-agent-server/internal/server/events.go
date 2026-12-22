@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"my-agent-server/internal/tasklist"
 )
 
 func short(s string, n int) string {
@@ -157,7 +159,7 @@ func (t *turn) Write(raw []byte) (int, error) {
 		Type, Method, Title, ID, ToolName, ToolCallID, ParentToolCallID, Preview, Text, Reason, ErrorMessage, FinalError string
 		Args                                                                                                             json.RawMessage
 		Status, Timeout, Bytes, Attempt, MaxAttempts, DelayMs                                                            int
-		Success, IsError, Aborted                                                                                        bool
+		Success, IsError, Aborted, Risk                                                                                  bool
 		Message, Result                                                                                                  json.RawMessage
 		AssistantMessageEvent                                                                                            struct{ Type, Delta string }
 	}
@@ -193,7 +195,12 @@ func (t *turn) Write(raw []byte) (int, error) {
 		if r.Method == "approval" && r.ToolName != "" && r.ID != "" {
 			t.args = object{}
 			_ = json.Unmarshal(r.Args, &t.args)
+			t.risk = r.Risk
 			t.review(r.ID, r.ToolName, r.Title, r.Timeout)
+		} else if r.Method == "question" && r.ID != "" {
+			var args object
+			_ = json.Unmarshal(r.Args, &args)
+			t.question(r.ID, args["questions"])
 		}
 	case "tool_execution_start", "ciel_tool_checked", "tool_execution_end":
 		tool := t.tools[r.ToolCallID]
@@ -215,6 +222,12 @@ func (t *turn) Write(raw []byte) (int, error) {
 			_ = json.Unmarshal(r.Result, &msg)
 			result, _ := msg.project()
 			t.result = result.Text
+			if r.ToolName == "tasklist" && !r.IsError {
+				var plan struct{ Details tasklist.Snapshot }
+				if json.Unmarshal(r.Result, &plan) == nil {
+					t.tasks = plan.Details.Tasks
+				}
+			}
 			detail := ""
 			if r.IsError {
 				detail = result.Text

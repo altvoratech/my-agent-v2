@@ -11,9 +11,20 @@ import (
 
 // StartWeb uses a fixed identity, not --continue (which could select another tab).
 func StartWeb(entry, cwd, profile, dir, id string) (*Client, error) {
-	cmd := exec.Command("node", entry, "--no-extensions", "--session-id", id, "--session-dir", dir)
+	return startWeb(entry, cwd, profile, dir, id, nil)
+}
+
+// StartTester liga um motor à parte: lê e roda comandos, sem a ferramenta de escrita.
+func StartTester(entry, cwd, profile, dir, id, prompt string) (*Client, error) {
+	return startWeb(entry, cwd, profile, dir, id, []string{"MY_AGENT_TESTER=1", "MY_AGENT_TOOLS=read,bash,ask_question,tasklist"}, "--append-system-prompt", prompt)
+}
+
+func startWeb(entry, cwd, profile, dir, id string, env []string, args ...string) (*Client, error) {
+	cmd := exec.Command("node", append([]string{entry, "--no-extensions", "--session-id", id, "--session-dir", dir}, args...)...)
 	cmd.Dir = cwd
-	cmd.Env = append(os.Environ(), "MY_AGENT_DIR="+profile)
+	exe, _ := os.Executable()
+	cmd.Env = append(os.Environ(), "MY_AGENT_DIR="+profile, "MY_AGENT_BIN="+exe, "MY_AGENT_TESTER=0")
+	cmd.Env = append(cmd.Env, env...)
 	cmd.Stderr = log.Writer()
 	// Um neto preso ao stderr não pode segurar o encerramento.
 	cmd.WaitDelay = 2 * time.Second
@@ -72,8 +83,17 @@ func (c *Client) Messages(ctx context.Context) (json.RawMessage, error) {
 // Decide answers an approval request with "approve", "refuse" or "" (cancel). Dialog responses have
 // no RPC acknowledgement; the runtime owns the decision.
 func (c *Client) Decide(ctx context.Context, id, decision string) error {
+	return c.reply(ctx, command{Type: "extension_ui_response", ID: id, Decision: decision, Cancelled: decision == ""})
+}
+
+// Answer responde a uma pergunta do modelo; o que faltar conta como pulado.
+func (c *Client) Answer(ctx context.Context, id string, answers map[string]string) error {
+	return c.reply(ctx, command{Type: "extension_ui_response", ID: id, Answers: answers})
+}
+
+func (c *Client) reply(ctx context.Context, v command) error {
 	select {
-	case c.writes <- command{Type: "extension_ui_response", ID: id, Decision: decision, Cancelled: decision == ""}:
+	case c.writes <- v:
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()

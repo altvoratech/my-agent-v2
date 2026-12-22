@@ -10,23 +10,27 @@ Servidor em Go que vai substituir o Express. Fica entre as telas e o motor (pi).
 - `internal/server/projeto.go`: projetos recentes, pastas, arquivos e git.
 - `internal/server/ws.go`: `/ws`, a língua da TUI e da web do my-agent. Traduz os eventos e grava cada ferramenta.
 - `internal/server/web.go`, `chats.go`, `events.go`, `stream.go`: conversa com o motor, vinda do `ciel-server`.
+- `internal/server/tester.go`: o `/test`, num motor à parte. Só a pessoa roda; o modelo não chama.
 - `motor/entrada.mjs`: traduz o que o pi não tem e consulta a política. Se a ponte não responder, recusa o prompt.
-- `motor/ponte.ts`: extensão do pi. Guarda o modo e pergunta antes de cada ferramenta.
+- `motor/ponte.ts`: extensão do pi. Guarda o modo, pergunta antes de cada ferramenta e traz
+  `ask_question` (perguntas à pessoa) e `tasklist` (plano; as regras ficam em `internal/tasklist`).
 
 ## Rodar
 
     go build -o bin/my-agent-server . && go test ./...
     node prova.mjs             # motor: 15 verificações
     node prova-api.mjs         # compara cada rota com o Express: 40 verificações
-    node prova-ws.mjs          # /ws: 31 verificações
+    node prova-ws.mjs          # /ws: 47 verificações
     node prova-ws.mjs tui      # abre a TUI do my-agent em cima do pi, com modelo falso
     node prova.mjs tela 4819   # abre a tela do Ciel, com modelo falso
 
-Com modelo de verdade, só `read`, login guardado em `~/.my-agent`:
+Com modelo de verdade, `read`, perguntas e tarefas (outras com `MY_AGENT_TOOLS`), login guardado em
+`~/.my-agent`. O `/test` roda comandos de verdade, mesmo assim:
 
-    node real.mjs login openai-codex
-    node real.mjs modelos
-    node real.mjs abrir [pasta]
+    ln -s "$PWD/real.mjs" ~/.local/bin/my-agent   # uma vez só, nesta pasta
+    my-agent login openai-codex
+    my-agent modelos
+    my-agent .                 # abre na pasta do terminal; ou my-agent ~/projeto
 
 Com a conta do Claude (`login anthropic`), o pi avisa na tela dele que o uso sai do "extra
 usage", cobrado por token. A TUI do my-agent não mostra esse aviso; o `real.mjs` mostra.
@@ -34,6 +38,15 @@ usage", cobrado por token. A TUI do my-agent não mostra esse aviso; o `real.mjs
 O `read` recusa arquivos com cara de segredo (`.env`, chaves, `auth.json`, `.ssh`...) e
 pergunta antes de ler fora do projeto. A regra está em `motor/entrada.mjs`, porque o
 `ciel-policy` libera toda leitura; ela olha o nome do arquivo, não o conteúdo.
+
+O `bash` pergunta a cada comando. Com "sempre" na TUI ele para de perguntar, menos no que a
+política marca (`git push`, `git reset --hard`...). Comando que cita arquivo de segredo é negado,
+e o comando não recebe as variáveis de ambiente com nome de chave ou senha. É trava contra
+descuido, não isolamento: um script do projeto ainda lê o que a sua conta lê.
+
+No `/test` os comandos rodam sem perguntar, porque rodar `/test` já é a autorização; o que a
+política marca ainda pergunta. Ele não tem ferramenta de escrita, mas um comando pode escrever.
+Usa o modelo da conversa, ocupa a vez dela (Ctrl+C para) e guarda as sessões em `tester/`, no perfil.
 
 O log segue o do Express, em arquivos separados: `my-agent-server.log` (legível) e
 `my-agent-server.jsonl` (para `jq`). Fica em `LOG_DIR` ou, sem ele, em `~/.my-agent/logs`; o
@@ -67,9 +80,8 @@ A tela do digest vem do pi, sob licença MIT (`internal/exporthtml/LICENSE`).
 - [ ] web do my-agent: só a TUI foi testada; a porta e a origem do Vite ainda precisam de ajuste
 - [ ] juntar as duas listas de conversa: `/chats` (Ciel) e `/api/chats` (my-agent)
 - [ ] `/api/providers`, `/api/enhance` e uploads (imagem é recusada com aviso)
-- [ ] `/test`, perguntas ao dono e plano de tarefas na TUI
 - [ ] esforço "Padrão" não desfaz um esforço escolhido antes na mesma conversa
 - [ ] a TUI ainda liga o Express sozinha se nada estiver na porta 3001
-- [ ] `bash` (a política precisa entender o comando)
+- [ ] o plano de tarefas some do painel se o servidor reiniciar (o modelo ainda o tem); a tela do Ciel não responde perguntas
 - [ ] trazer o `ciel-policy` para cá e passar a trava de leitura para ele
-- [ ] `ciel_map`, MCP, delegação, tarefas e perguntas
+- [ ] `ciel_map`, MCP e delegação

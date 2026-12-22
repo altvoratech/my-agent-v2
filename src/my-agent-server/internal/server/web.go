@@ -233,7 +233,7 @@ func (h *hub) api(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		sse := func(_ *turn, kind string, e any) error { return frame(w, kind, e) }
-		h.run(r.Context(), c, sse, in.Text, in.Text, model)
+		h.run(r.Context(), c, sse, false, in.Text, in.Text, model)
 		return
 	case "/models", "/functions":
 		info, err := c.client.WebState(ctx)

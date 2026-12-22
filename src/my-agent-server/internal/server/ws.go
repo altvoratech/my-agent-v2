@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"github.com/coder/websocket"
 	"my-agent-server/internal/rpc"
 	"my-agent-server/internal/session"
+	"my-agent-server/internal/tasklist"
 )
 
 // A TUI e a web do my-agent falam por /ws, no formato que o Express definiu
@@ -46,7 +48,7 @@ type block struct{ id, role, text string }
 
 type ask struct {
 	id, content, model, cwd, effort string
-	compact                         bool
+	compact, test                   bool
 }
 
 // room junta as telas abertas na mesma conversa e a fila de pedidos dela.
@@ -62,11 +64,15 @@ type room struct {
 	busy          bool // há pedido sem "result"; a tela que chega precisa saber
 	cancel        context.CancelCauseFunc
 	open          *block // texto ou raciocínio em andamento
-	waiting       []byte // aprovação sem resposta
+	waiting       []byte // aprovação ou pergunta sem resposta
+	plan          []byte // último plano de tarefas
+	asker         *chat  // quem espera a pessoa: a conversa ou o Tester
 
 	// Só o turno em andamento usa os campos abaixo.
 	model         string // provedor/id que está respondendo
 	spoke         bool
+	failed        bool
+	tester, gap   bool              // relatório do Tester; gap separa os blocos de texto
 	calls         map[string]string // id da chamada → id gravado
 	input, output int
 	cost          float64
@@ -166,9 +172,10 @@ func (h *hub) socket(w http.ResponseWriter, r *http.Request) {
 
 func (h *hub) receive(p *peer, raw []byte) error {
 	var in struct {
-		Type, ChatID, Content, Model, CWD, Effort, EnhancedFrom, ID, Name string
-		Approved                                                          bool
-		Images                                                            []json.RawMessage
+		Type, ChatID, Content, Model, CWD, Effort, EnhancedFrom, ID, Name, Args string
+		Approved                                                                bool
+		Answers                                                                 map[string]string
+		Images                                                                  []json.RawMessage
 	}
 	if json.Unmarshal(raw, &in) != nil || !validID.MatchString(in.ChatID) {
 		return errors.New("Invalid message format")
@@ -184,13 +191,21 @@ func (h *hub) receive(p *peer, raw []byte) error {
 		}
 		r.mu.Unlock()
 	case "approval":
-		h.mu.Lock()
-		c := h.chats[in.ChatID]
-		h.mu.Unlock()
-		if c == nil || !c.decide(in.ID, in.Approved) {
+		if c := r.asked(); c == nil || !c.decide(in.ID, in.Approved) {
 			return errors.New("essa aprovação não está mais aberta")
 		}
+	case "question_answer":
+		if c := r.asked(); c == nil || !c.respond(in.ID, in.Answers) {
+			return errors.New("essa pergunta não está mais aberta")
+		}
 	case "command":
+		if in.Name == "test" {
+			cwd, err := h.workdir(in.ChatID, in.CWD)
+			if err != nil {
+				return err
+			}
+			return r.push(p, ask{test: true, content: in.Args, model: in.Model, cwd: cwd})
+		}
 		if in.Name != "compact" {
 			return fmt.Errorf("/%s ainda não existe neste servidor", in.Name)
 		}
@@ -243,6 +258,23 @@ func (h *hub) workdir(chat, cwd string) (string, error) {
 	return path, nil
 }
 
+func (r *room) asked() *chat {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.asker
+}
+
+func (c *chat) respond(id string, answers map[string]string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.asking == nil || c.asking.id != id {
+		return false
+	}
+	c.asking.answer <- answers
+	c.asking = nil
+	return true
+}
+
 // decide responde à aprovação aberta. Uma resposta atrasada não vale para outra.
 func (c *chat) decide(id string, allow bool) bool {
 	c.mu.Lock()
@@ -268,10 +300,13 @@ func (r *room) join(p *peer) error {
 	if err != nil {
 		return err
 	}
-	p.send(packet(object{"type": "history", "messages": list, "busy": r.busy, "chatId": r.id}))
+	p.send(packet(object{"type": "history", "messages": list, "tools": r.used(), "busy": r.busy, "chatId": r.id}))
 	if r.open != nil {
 		p.send(r.start(r.open))
 		p.send(r.delta(r.open, r.open.text))
+	}
+	if r.plan != nil {
+		p.send(r.plan)
 	}
 	if r.waiting != nil {
 		p.send(r.waiting)
@@ -286,14 +321,15 @@ func (r *room) push(p *peer, a ask) error {
 	if r.gone {
 		return errors.New("conversa apagada")
 	}
-	if !a.compact {
+	said := !a.compact && !a.test
+	if said {
 		if err := r.h.say(a.id, r.id, "user", a.content, ""); err != nil {
 			log.Print("gravar mensagem: ", err)
 			return errors.New("não foi possível gravar a mensagem; ela não foi enviada")
 		}
 	}
 	r.peers[p] = true
-	if !a.compact {
+	if said {
 		r.tell(object{"type": "user_message", "content": a.content})
 	}
 	r.queue = append(r.queue, a)
@@ -347,14 +383,19 @@ func (r *room) step() bool {
 	r.mu.Unlock()
 
 	r.spoke, r.calls, r.input, r.output, r.cost = false, map[string]string{}, 0, 0, 0
-	if err := r.serve(ctx, a); err != nil {
+	r.tester, r.gap, r.failed = a.test, false, false
+	serve := r.serve
+	if a.test {
+		serve = r.test
+	}
+	if err := serve(ctx, a); err != nil {
 		if ctx.Err() == nil {
 			r.problem(err.Error())
 		}
 		r.broadcast(object{"type": "result", "success": false})
 	}
 	r.mu.Lock()
-	r.cancel = nil
+	r.cancel, r.asker = nil, nil
 	r.mu.Unlock()
 	return true
 }
@@ -428,7 +469,7 @@ func (r *room) serve(ctx context.Context, a ask) error {
 		return err
 	}
 	r.mu.Lock()
-	r.model = model
+	r.model, r.asker = model, c
 	r.mu.Unlock()
 	if a.effort != "" {
 		if err = c.client.SetEffort(setup, a.effort); err != nil {
@@ -441,7 +482,7 @@ func (r *room) serve(ctx context.Context, a ask) error {
 			return err
 		}
 	}
-	h.run(ctx, c, r.translate, a.content, prompt, model)
+	h.run(ctx, c, r.translate, true, a.content, prompt, model)
 	return nil
 }
 
@@ -511,6 +552,9 @@ func (r *room) start(b *block) []byte {
 	if b.role == "assistant" {
 		v["agentName"] = "Ciel · " + r.model
 	}
+	if b.role == "tester" {
+		v["turn"] = true // aqui o Tester ocupa a vez: dá para parar e termina em "result"
+	}
 	return packet(v)
 }
 
@@ -519,6 +563,15 @@ func (r *room) delta(b *block, text string) []byte {
 }
 
 func (r *room) write(role, text string) {
+	if r.tester {
+		// O relatório é um bloco só; o que o modelo pensa não entra nele.
+		if role != "tester" && role != "assistant" {
+			return
+		}
+		if role = "tester"; r.gap && text != "" {
+			r.gap, text = false, "\n\n"+text
+		}
+	}
 	if r.open != nil && r.open.role != role {
 		r.close()
 	}
@@ -536,6 +589,16 @@ func (r *room) write(role, text string) {
 	}
 }
 
+// pause separa o que veio antes de uma ferramenta: outro bloco na conversa,
+// outro parágrafo no relatório do Tester.
+func (r *room) pause() {
+	if r.tester {
+		r.gap = r.open != nil && r.open.text != ""
+		return
+	}
+	r.close()
+}
+
 // close grava o bloco, inclusive o que ficou pela metade ao parar.
 func (r *room) close() {
 	r.mu.Lock()
@@ -549,8 +612,10 @@ func (r *room) close() {
 	if b.role == "assistant" {
 		agent = "Ciel · " + r.model
 	}
-	r.store(b.id, b.role, b.text, agent)
-	r.tell(object{"type": b.role + "_end", "id": b.id})
+	if b.role != "tester" || b.text != "" {
+		r.store(b.id, b.role, b.text, agent)
+	}
+	r.tell(object{"type": b.role + "_end", "id": b.id, "success": !r.failed})
 }
 
 func (r *room) translate(t *turn, kind string, v any) error {
@@ -566,7 +631,7 @@ func (r *room) translate(t *turn, kind string, v any) error {
 		r.spoke = true
 		r.write("assistant", text("delta"))
 	case "usage":
-		r.close()
+		r.pause()
 		n := func(key string) int { i, _ := e[key].(int); return i }
 		// A entrada da última chamada é o contexto ocupado; a saída se soma.
 		r.input = n("input") + n("cacheRead") + n("cacheWrite")
@@ -577,25 +642,40 @@ func (r *room) translate(t *turn, kind string, v any) error {
 		if !r.spoke {
 			r.write("assistant", text("text"))
 		}
-		r.close()
+		r.pause()
 		r.spoke = false
 	case "tool_start":
-		r.close()
+		r.pause()
 		input, _ := e["input"].(object)
+		if text("name") == "ask_question" || text("name") == "tasklist" {
+			break // têm cartão e painel próprios
+		}
+		if r.tester {
+			if text("name") == "bash" {
+				r.broadcast(object{"type": "tester_tool", "id": r.open.id, "command": input["command"]})
+			}
+			break
+		}
 		r.toolStart(t.id, text("toolCallId"), text("name"), input)
 	case "tool_end":
-		r.toolEnd(text("toolCallId"), e, t.result)
-		t.result = ""
-	case "approval_request":
-		r.close()
-		name, input := translateTool(text("tool"), t.args)
-		raw := packet(object{"type": "approval_request", "id": e["id"], "tool": name, "input": input, "chatId": r.id})
-		r.mu.Lock()
-		r.waiting = raw
-		for p := range r.peers {
-			p.send(raw)
+		if _, ok := r.calls[text("toolCallId")]; ok {
+			r.toolEnd(text("toolCallId"), e, t.result)
 		}
+		if t.tasks != nil {
+			r.tasks(t.tasks)
+		}
+		t.result, t.tasks = "", nil
+	case "question_request":
+		r.pause()
+		r.wait(object{"type": "question_request", "id": e["id"], "questions": e["questions"]})
+	case "question_answer":
+		r.mu.Lock()
+		r.waiting = nil
 		r.mu.Unlock()
+	case "approval_request":
+		r.pause()
+		name, input := translateTool(text("tool"), t.args)
+		r.wait(object{"type": "approval_request", "id": e["id"], "tool": name, "input": input, "risk": t.risk})
 	case "approval_decision":
 		r.mu.Lock()
 		r.waiting = nil
@@ -612,13 +692,45 @@ func (r *room) translate(t *turn, kind string, v any) error {
 			r.broadcast(object{"type": "notice", "level": "success", "text": "Contexto compactado"})
 		}
 	case "turn_error":
+		r.failed = true
 		r.close()
 		r.problem(text("error"))
 	case "turn_end":
+		r.failed = text("outcome") != "ok"
 		r.close()
 		r.broadcast(object{"type": "result", "success": text("outcome") == "ok", "cost": r.cost, "duration": e["ms"], "inputTokens": r.input, "outputTokens": r.output})
 	}
 	return nil
+}
+
+// wait mostra o que espera a pessoa, também às telas que chegarem depois.
+func (r *room) wait(v object) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.tell(v)
+	r.waiting = packet(v)
+}
+
+// tasks manda o plano no formato que os painéis já desenham (TodoWrite).
+func (r *room) tasks(list []tasklist.Task) {
+	todos := []object{}
+	for _, task := range list {
+		text, status := task.Content, task.Status
+		if status == tasklist.Blocked {
+			why := task.BlockReason
+			if why == "" {
+				why = strings.Trim(strings.ReplaceAll(fmt.Sprint(task.BlockedBy), " ", ", "), "[]")
+				why = "espera " + why
+			}
+			text, status = text+" (bloqueada: "+why+")", tasklist.Pending
+		}
+		todos = append(todos, object{"content": text, "status": status})
+	}
+	v := object{"type": "tool_use", "toolName": "TodoWrite", "toolId": uuid(), "toolInput": object{"todos": todos}}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.tell(v)
+	r.plan = packet(v)
 }
 
 func (r *room) toolStart(turn, call, name string, input object) {
@@ -634,7 +746,7 @@ func (r *room) toolStart(turn, call, name string, input object) {
 	if _, err := r.h.talks.Exec(`INSERT INTO tool_calls(id,turnId,name,input) VALUES(?,?,?,?)`, id, turn, name, string(saved)); err != nil {
 		log.Print("gravar ferramenta: ", err)
 	}
-	r.tell(object{"type": "tool_use", "toolName": name, "toolId": id, "toolInput": json.RawMessage(full)})
+	r.tell(object{"type": "tool_use", "toolName": name, "toolId": id, "toolInput": json.RawMessage(full), "tracked": true})
 }
 
 func (r *room) toolEnd(call string, e event, output string) {
@@ -644,6 +756,52 @@ func (r *room) toolEnd(call string, e event, output string) {
 	if _, err := r.h.talks.Exec(`UPDATE tool_calls SET output=?,isError=?,ms=? WHERE id=?`, persisted("", output), e["isError"], e["ms"], r.calls[call]); err != nil {
 		log.Print("gravar resultado: ", err)
 	}
+	failed, _ := e["isError"].(bool)
+	v := object{"type": "tool_result", "toolId": r.calls[call], "ok": !failed, "ms": e["ms"]}
+	if name, _ := e["name"].(string); failed {
+		v["error"] = why(toolNames[name], output)
+	}
+	r.broadcast(v)
+}
+
+// why resume a falha em uma linha. No bash, o motivo (código de saída) vem no fim.
+func why(name, output string) string {
+	list := strings.Split(strings.TrimSpace(output), "\n")
+	if name == "Bash" {
+		return short(strings.TrimSpace(list[len(list)-1]), 200)
+	}
+	return short(strings.TrimSpace(list[0]), 200)
+}
+
+// used devolve as ferramentas da conversa, para a tela remontar as linhas ao reabrir.
+func (r *room) used() object {
+	out := object{}
+	rows, err := r.h.talks.QueryContext(r.h.ctx, `SELECT t.id,t.name,t.input,COALESCE(t.output,''),t.isError,t.ms FROM tool_calls t JOIN messages m ON m.id=t.id WHERE m.chatId=?`, r.id)
+	if err != nil {
+		log.Print("ler ferramentas: ", err)
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, name, input, output string
+		var failed sql.NullBool
+		var ms sql.NullInt64
+		if err = rows.Scan(&id, &name, &input, &output, &failed, &ms); err != nil {
+			log.Print("ler ferramentas: ", err)
+			return out
+		}
+		v := object{"name": name, "input": json.RawMessage(input)}
+		if ms.Valid {
+			v["ok"], v["ms"] = !failed.Bool, ms.Int64
+			if failed.Bool {
+				v["error"] = why(name, output)
+			}
+		} else {
+			v["running"] = r.busy
+		}
+		out[id] = v
+	}
+	return out
 }
 
 var toolNames = map[string]string{"read": "Read", "write": "Write", "edit": "Edit", "bash": "Bash", "grep": "Grep", "find": "Glob", "ls": "LS"}

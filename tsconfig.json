@@ -13,7 +13,12 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node"],
+    // Quem carrega motor/ponte.ts é o próprio pi, que já traz estes dois.
+    "paths": {
+      "@earendil-works/pi-coding-agent": ["./src/pi-sdk/node_modules/@earendil-works/pi-coding-agent/dist/index.d.ts"],
+      "typebox": ["./src/pi-sdk/node_modules/typebox/build/index.d.mts"]
+    }
   },
   "include": ["src", "web/server"],
   "exclude": ["node_modules", "web/dist", "dist"]

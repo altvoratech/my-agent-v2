@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"my-agent-server/internal/tasklist"
 )
 
 type event map[string]any
@@ -15,6 +17,12 @@ type approval struct {
 	request event
 	answer  chan string
 	expires time.Time
+}
+
+// question espera as respostas da pessoa. Não expira: quem desiste para o turno.
+type question struct {
+	id     string
+	answer chan map[string]string
 }
 
 var errAbort = errors.New("turno interrompido")
@@ -119,8 +127,11 @@ type turn struct {
 	ctx        context.Context
 	cancel     context.CancelCauseFunc
 	out        output
-	args       object // argumentos da ferramenta em revisão
-	result     string // texto devolvido pela última ferramenta
+	args       object          // argumentos da ferramenta em revisão
+	result     string          // texto devolvido pela última ferramenta
+	risk       bool            // a política pediu a aprovação; "sempre" não vale
+	tasks      []tasklist.Task // plano depois da última mudança
+	talks      bool            // a tela sabe responder perguntas
 	id         string
 	tools      map[string]*call
 	dialog     *approval
@@ -220,16 +231,42 @@ func (t *turn) review(id, tool, title string, timeout int) {
 	}
 }
 
+// question pergunta à pessoa. Sem tela que responda, o modelo recebe "pulado".
+func (t *turn) question(id string, list any) {
+	c := t.c
+	var answers map[string]string
+	if t.talks && t.out != nil && t.ctx.Err() == nil {
+		q := &question{id: id, answer: make(chan map[string]string, 1)}
+		c.mu.Lock()
+		c.asking = q
+		c.mu.Unlock()
+		t.emit("question_request", event{"id": id, "questions": list})
+		select {
+		case answers = <-q.answer:
+		case <-t.ctx.Done():
+		}
+		c.mu.Lock()
+		c.asking = nil
+		c.mu.Unlock()
+		t.emit("question_answer", event{"id": id, "answered": len(answers)})
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.ctx), 2*time.Second)
+	defer cancel()
+	if err := c.client.Answer(ctx, id, answers); err != nil {
+		t.cancel(errAbort)
+	}
+}
+
 // Enter and leave with op held; the RPC event sink is owned by this goroutine.
 // text é o que o dono escreveu; prompt é o que vai ao motor.
-func (h *hub) run(ctx context.Context, c *chat, out output, text, prompt, model string) {
+func (h *hub) run(ctx context.Context, c *chat, out output, talks bool, text, prompt, model string) {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	stop := context.AfterFunc(h.ctx, func() { cancel(errShutdown) })
 	defer stop()
 	c.busy = true
 	c.turn++
-	t := turn{c: c, ctx: ctx, cancel: cancel, out: out, id: fmt.Sprintf("%s-t%d", uuid(), c.turn), tools: make(map[string]*call)}
+	t := turn{c: c, ctx: ctx, cancel: cancel, out: out, talks: talks, id: fmt.Sprintf("%s-t%d", uuid(), c.turn), tools: make(map[string]*call)}
 	c.mu.Lock()
 	c.cancel = cancel
 	c.mu.Unlock()

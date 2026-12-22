@@ -3,9 +3,11 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -16,12 +18,20 @@ import (
 
 	"my-agent-server/internal/config"
 	"my-agent-server/internal/server"
+	"my-agent-server/internal/tasklist"
 )
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "digest" {
 		if err := local(context.Background(), os.Args[1:], os.Stdin, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, "my-agent-server:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) == 2 && os.Args[1] == "tasklist" {
+		if err := tasks(os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
 		return
@@ -66,6 +76,22 @@ func main() {
 		fmt.Fprintln(os.Stderr, "my-agent-server:", err)
 		os.Exit(1)
 	}
+}
+
+// tasks aplica uma mudança ao plano de tarefas; quem chama é o motor/ponte.ts.
+func tasks(in io.Reader, out io.Writer) error {
+	var v struct {
+		State  tasklist.Snapshot
+		Change tasklist.Change
+	}
+	if err := json.NewDecoder(in).Decode(&v); err != nil {
+		return err
+	}
+	next, err := v.State.Apply(v.Change, time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(out).Encode(next)
 }
 
 func serve(ctx context.Context, listener net.Listener, opts server.Options) error {
