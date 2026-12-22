@@ -1,0 +1,38 @@
+# Decisões (ADRs)
+
+| ADR | Decisão | Status |
+|---|---|---|
+| [0001](0001-motor-multi-provider.md) | Vários provedores atrás de uma interface em TypeScript | Revista pela 0002 |
+| [0002](0002-pi-como-motor.md) | pi como motor instalado, servidor em Go | Aceita, em andamento |
+| [0003](0003-componentes-da-tui.md) | Uma janela, uma língua e dados da API na TUI em Go | Aceita |
+
+## Quando escrever
+
+Uma sessão que decide algo termina com uma ADR de até uma página. Sessão sem decisão não gera arquivo: o que
+mudou vai para o [CHANGELOG](../../CHANGELOG.md) e o que falta, para o [TODO](../../TODO.md).
+
+Uma decisão que muda ganha ADR nova. Na antiga, só o status muda.
+
+## Modelo
+
+```markdown
+# ADR NNNN — título com a decisão
+
+**Status:** Proposta | Aceita | Revista por [NNNN](…)
+**Data:** AAAA-MM-DD
+
+## Contexto
+O problema e o que o causava.
+
+## Decisão
+O que passa a valer.
+
+## Consequências
+O que melhora, o que custa e o que foi recusado.
+
+## Verificação
+Como saber se continua valendo.
+
+## Próximo passo
+O que vem a seguir, com link para o TODO.
+```
