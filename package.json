@@ -22,7 +22,7 @@
   "scripts": {
     "ask": "tsx --env-file=.env src/agents/guardian-of-library.ts",
     "index": "tsx --env-file=.env src/rag/index.ts",
-    "typecheck": "tsc -p tsconfig.json && tsc -p web/client/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p web/client/tsconfig.json && tsc -p tui/tsconfig.json --noEmit",
     "web": "concurrently -n server,client -c green,cyan \"npm:web:server\" \"wait-on http://localhost:3001 && npm run web:client\"",
     "web:server": "tsx --env-file=.env web/server/server.ts",
     "web:client": "cd web && vite",

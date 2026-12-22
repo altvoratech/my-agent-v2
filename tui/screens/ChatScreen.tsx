@@ -38,7 +38,7 @@ const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", 
 function MessageItem(props: { msg: UIMessage; spinner: string; showThinking: boolean }) {
   // Lê COLOR direto (store reativo): trocar o tema recolore os labels/bordas ao vivo.
   // As chaves da Palette batem com os roles (user/assistant/thinking/tool/tester/system).
-  const color = () => COLOR[props.msg.role as keyof typeof COLOR] ?? COLOR.text
+  const color = () => COLOR[props.msg.role as Exclude<keyof typeof COLOR, "thinkingOpacity">] ?? COLOR.text
   // agentName (ex: "Ciel") tem prioridade sobre ROLE_LABEL — permite multi-provider no futuro
   const label = () => props.msg.agentName ?? ROLE_LABEL[props.msg.role] ?? props.msg.role
   // Markdown (com highlight) só pro agente; demais papéis em texto plano.
