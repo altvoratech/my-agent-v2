@@ -678,7 +678,7 @@ func (r *room) translate(t *turn, kind string, v any) error {
 	case "approval_request":
 		r.pause()
 		name, input := translateTool(text("tool"), t.args)
-		r.wait(object{"type": "approval_request", "id": e["id"], "tool": name, "input": input, "risk": t.risk})
+		r.wait(object{"type": "approval_request", "id": e["id"], "tool": name, "input": input, "risk": t.risk, "toolId": t.asked, "next": t.next()})
 	case "approval_decision":
 		r.mu.Lock()
 		r.waiting = nil
@@ -704,6 +704,24 @@ func (r *room) translate(t *turn, kind string, v any) error {
 		r.broadcast(object{"type": "result", "success": text("outcome") == "ok", "cost": r.cost, "billing": r.billing, "duration": e["ms"], "inputTokens": r.input, "outputTokens": r.output})
 	}
 	return nil
+}
+
+// next lista o que o modelo pediu na mesma mensagem, depois da ferramenta em revisão. O motor
+// pergunta uma por vez; com a lista, a tela pode mostrar todas juntas.
+func (t *turn) next() []object {
+	out := []object{}
+	i := slices.IndexFunc(t.batch, func(c toolCall) bool { return c.Type == "toolCall" && c.ID == t.asked })
+	if t.asked == "" || i < 0 {
+		return out
+	}
+	for _, c := range t.batch[i+1:] {
+		if c.Type != "toolCall" || c.Name == "ask_question" || c.Name == "tasklist" {
+			continue // têm cartão e painel próprios
+		}
+		name, input := translateTool(c.Name, c.Arguments)
+		out = append(out, object{"id": c.ID, "tool": name, "input": input})
+	}
+	return out
 }
 
 // wait mostra o que espera a pessoa, também às telas que chegarem depois.

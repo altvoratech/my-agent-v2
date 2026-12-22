@@ -130,6 +130,8 @@ type turn struct {
 	args       object          // argumentos da ferramenta em revisão
 	result     string          // texto devolvido pela última ferramenta
 	risk       bool            // a política pediu a aprovação; "sempre" não vale
+	asked      string          // chamada da ferramenta em revisão
+	batch      []toolCall      // ferramentas pedidas na última mensagem do modelo
 	tasks      []tasklist.Task // plano depois da última mudança
 	talks      bool            // a tela sabe responder perguntas
 	id         string
@@ -212,6 +214,12 @@ func (t *turn) review(id, tool, title string, timeout int) {
 	c.mu.Lock()
 	c.pending = nil
 	c.mu.Unlock()
+	// O motor só roda a leva depois da última resposta: esperar a pessoa não é tempo da ferramenta.
+	for _, tool := range t.tools {
+		if !tool.start.IsZero() {
+			tool.start = tool.start.Add(time.Since(start))
+		}
+	}
 	if t.ctx.Err() != nil {
 		choice, value, by = "cancel", "", "disconnect"
 		switch context.Cause(t.ctx) {

@@ -68,6 +68,11 @@ type message struct {
 		Cost                                              struct{ Total float64 }
 	}
 }
+type toolCall struct {
+	Type, ID, Name string
+	Arguments      object
+}
+
 type row struct {
 	Role   string   `json:"role"`
 	Text   string   `json:"text"`
@@ -184,6 +189,8 @@ func (t *turn) Write(raw []byte) (int, error) {
 			return 0, err
 		}
 		if m.Role == "assistant" {
+			t.batch = nil
+			_ = json.Unmarshal(m.Content, &t.batch) // resposta só de texto não traz lista
 			u := m.Usage
 			t.emit("usage", event{"input": u.Input, "output": u.Output, "totalTokens": u.TotalTokens, "cacheRead": u.CacheRead, "cacheWrite": u.CacheWrite, "costTotal": u.Cost.Total, "billing": r.Billing})
 			row, _ := m.project()
@@ -195,7 +202,7 @@ func (t *turn) Write(raw []byte) (int, error) {
 		if r.Method == "approval" && r.ToolName != "" && r.ID != "" {
 			t.args = object{}
 			_ = json.Unmarshal(r.Args, &t.args)
-			t.risk = r.Risk
+			t.risk, t.asked = r.Risk, r.ToolCallID
 			t.review(r.ID, r.ToolName, r.Title, r.Timeout)
 		} else if r.Method == "question" && r.ID != "" {
 			var args object

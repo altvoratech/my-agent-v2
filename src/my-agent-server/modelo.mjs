@@ -17,7 +17,10 @@ export const sobe = () => new Promise(ok => { const s = createServer(async (q, r
   const manda = (delta, fim = null) => r.write(`data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", model: p.model, choices: [{ index: 0, delta, finish_reason: fim }] })}\n\n`);
   if (!volta) manda({ role: "assistant", reasoning_content: `Recebi: ${pedido}` });
   if (lista && f && !/calado/.test(pedido)) manda({ content: `Passo ${voltas.length + 1}.` });
-  if (f) manda({ tool_calls: [{ index: 0, id: "c" + Date.now(), type: "function", function: { name: f[0], arguments: JSON.stringify(f[1]) } }] }, "tool_calls");
+  // juntos:[[ferramenta, argumentos], ...] pede todas na mesma mensagem.
+  const juntos = !volta && pedido.match(/juntos:(\[.*\])/s);
+  if (juntos) manda({ tool_calls: JSON.parse(juntos[1]).map(([name, args], index) => ({ index, id: `j${Date.now()}-${index}`, type: "function", function: { name, arguments: JSON.stringify(args) } })) }, "tool_calls");
+  else if (f) manda({ tool_calls: [{ index: 0, id: "c" + Date.now(), type: "function", function: { name: f[0], arguments: JSON.stringify(f[1]) } }] }, "tool_calls");
   else { const fala = lista ? `**Voltou:** ${voltas.map(v => txt(v.content)).join(" ## ")}` : volta ? `**Voltou da ferramenta:** ${txt(volta.content)}` : /quantas/i.test(pedido) ? `Recebi ${m.filter(x => x.role === "user").length} mensagens suas. ${m.some(x => /Contexto da conversa/.test(txt(x.content ?? ""))) ? "Veio contexto." : ""}` : `Olá! Sou um modelo falso no lugar do **${p.model}**, atrás do pi puro.\n\nTente: \`leia\`, \`escreva\`, \`escreva fora\`, \`escreva .env\`, \`comando\`, \`pergunte\`, \`tarefas\` ou /test.`;
     for (const pal of fala.split(/(?<= )/)) { if (r.destroyed) return; manda({ content: pal }); await espera(/devagar/i.test(pedido) ? 400 : 25); } manda({}, "stop"); }
   r.write(`data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", model: p.model, choices: [], usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 } })}\n\n`); r.end("data: [DONE]\n\n");
