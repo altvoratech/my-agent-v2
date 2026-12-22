@@ -55,16 +55,25 @@ const tarefas = {
 const SENHA = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)$/i;
 const spawnHook = (s: any) => ({ ...s, env: Object.fromEntries(Object.entries(s.env).filter(([k]) => !SENHA.test(k))) });
 
+// Quem paga o modelo atual: "plan" (assinatura), "extra" ou nada (chave, paga por uso).
+// O pi avisa que o login do Claude fora do Claude Code gasta o uso extra, por token, e não o plano.
+const cobranca = ({ model, modelRegistry: r }: any) => {
+	if (model?.provider === "kimi-coding") return "plan";
+	if (!model || !r.isUsingOAuth(model) || !r.getProvider(model.provider)?.auth.oauth?.isSubscription) return undefined;
+	return model.provider === "anthropic" ? "extra" : "plan";
+};
+
 export default (pi: any) => {
 	let modo = "build";
 	pi.registerTool(createBashToolDefinition(process.cwd(), { spawnHook }));
 	pi.registerTool(perguntar);
 	pi.registerTool(tarefas);
-	const conta = (ctx: any) => ctx.ui.setStatus("ciel", JSON.stringify({ modo, ativas: pi.getActiveTools(), tools: pi.getAllTools().map(({ name, description }: any) => ({ name, description })) }));
+	const conta = (ctx: any) => ctx.ui.setStatus("ciel", JSON.stringify({ modo, cobranca: cobranca(ctx), ativas: pi.getActiveTools(), tools: pi.getAllTools().map(({ name, description }: any) => ({ name, description })) }));
 	pi.on("session_start", (_: any, ctx: any) => {
 		for (const e of ctx.sessionManager.getBranch()) if (e.type === "custom" && e.customType === "ciel-modo") modo = e.data.modo;
 		conta(ctx);
 	});
+	pi.on("agent_start", (_: any, ctx: any) => conta(ctx)); // o modelo pode ter mudado
 	pi.registerCommand("ciel", { description: "Troca o modo", handler: async (args: string, ctx: any) => {
 		const m = args.match(/^modo (analise|plan|build)$/)?.[1];
 		if (!m) return;

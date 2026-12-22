@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/coder/websocket"
 	"my-agent-server/internal/rpc"
@@ -76,6 +77,7 @@ type room struct {
 	calls         map[string]string // id da chamada → id gravado
 	input, output int
 	cost          float64
+	billing       string // quem paga: plan, extra ou vazio (chave)
 }
 
 func (h *hub) room(id string) *room {
@@ -382,7 +384,7 @@ func (r *room) step() bool {
 	r.cancel = cancel
 	r.mu.Unlock()
 
-	r.spoke, r.calls, r.input, r.output, r.cost = false, map[string]string{}, 0, 0, 0
+	r.spoke, r.calls, r.input, r.output, r.cost, r.billing = false, map[string]string{}, 0, 0, 0, ""
 	r.tester, r.gap, r.failed = a.test, false, false
 	serve := r.serve
 	if a.test {
@@ -638,6 +640,7 @@ func (r *room) translate(t *turn, kind string, v any) error {
 		r.output += n("output")
 		cost, _ := e["costTotal"].(float64)
 		r.cost += cost
+		r.billing = text("billing")
 	case "assistant_text":
 		if !r.spoke {
 			r.write("assistant", text("text"))
@@ -698,7 +701,7 @@ func (r *room) translate(t *turn, kind string, v any) error {
 	case "turn_end":
 		r.failed = text("outcome") != "ok"
 		r.close()
-		r.broadcast(object{"type": "result", "success": text("outcome") == "ok", "cost": r.cost, "duration": e["ms"], "inputTokens": r.input, "outputTokens": r.output})
+		r.broadcast(object{"type": "result", "success": text("outcome") == "ok", "cost": r.cost, "billing": r.billing, "duration": e["ms"], "inputTokens": r.input, "outputTokens": r.output})
 	}
 	return nil
 }
@@ -753,15 +756,35 @@ func (r *room) toolEnd(call string, e event, output string) {
 	if detail, ok := e["detail"].(string); ok && output == "" {
 		output = detail
 	}
-	if _, err := r.h.talks.Exec(`UPDATE tool_calls SET output=?,isError=?,ms=? WHERE id=?`, persisted("", output), e["isError"], e["ms"], r.calls[call]); err != nil {
+	name, _ := e["name"].(string)
+	name, _ = translateTool(name, object{})
+	output = excerpt(name, output)
+	if _, err := r.h.talks.Exec(`UPDATE tool_calls SET output=?,isError=?,ms=? WHERE id=?`, output, e["isError"], e["ms"], r.calls[call]); err != nil {
 		log.Print("gravar resultado: ", err)
 	}
 	failed, _ := e["isError"].(bool)
-	v := object{"type": "tool_result", "toolId": r.calls[call], "ok": !failed, "ms": e["ms"]}
-	if name, _ := e["name"].(string); failed {
-		v["error"] = why(toolNames[name], output)
+	v := object{"type": "tool_result", "toolId": r.calls[call], "ok": !failed, "ms": e["ms"], "output": output}
+	if failed {
+		v["error"] = why(name, output)
 	}
 	r.broadcast(v)
+}
+
+// excerpt corta o resultado para guardar e mostrar. No bash, o que importa (o erro,
+// o resumo dos testes) costuma vir no fim, então ficam o começo e o fim.
+func excerpt(name, output string) string {
+	const limit, head = 2048, 512
+	if name != "Bash" || len(output) <= limit {
+		return persisted("", output).(string)
+	}
+	from, to := head, len(output)-(limit-head)
+	for from > 0 && !utf8.RuneStart(output[from]) {
+		from--
+	}
+	for to < len(output) && !utf8.RuneStart(output[to]) {
+		to++
+	}
+	return fmt.Sprintf("%s\n… [%d bytes no original]\n%s", output[:from], len(output), output[to:])
 }
 
 // why resume a falha em uma linha. No bash, o motivo (código de saída) vem no fim.
@@ -792,7 +815,7 @@ func (r *room) used() object {
 		}
 		v := object{"name": name, "input": json.RawMessage(input)}
 		if ms.Valid {
-			v["ok"], v["ms"] = !failed.Bool, ms.Int64
+			v["ok"], v["ms"], v["output"] = !failed.Bool, ms.Int64, output
 			if failed.Bool {
 				v["error"] = why(name, output)
 			}

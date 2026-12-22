@@ -156,12 +156,12 @@ func (t *turn) endTool(id string, tool *call, failed bool, detail string) {
 // Prompt writes one complete RPC record per call. Only projected fields cross HTTP.
 func (t *turn) Write(raw []byte) (int, error) {
 	var r struct {
-		Type, Method, Title, ID, ToolName, ToolCallID, ParentToolCallID, Preview, Text, Reason, ErrorMessage, FinalError string
-		Args                                                                                                             json.RawMessage
-		Status, Timeout, Bytes, Attempt, MaxAttempts, DelayMs                                                            int
-		Success, IsError, Aborted, Risk                                                                                  bool
-		Message, Result                                                                                                  json.RawMessage
-		AssistantMessageEvent                                                                                            struct{ Type, Delta string }
+		Type, Method, Title, ID, ToolName, ToolCallID, ParentToolCallID, Preview, Text, Reason, ErrorMessage, FinalError, Billing string
+		Args                                                                                                                      json.RawMessage
+		Status, Timeout, Bytes, Attempt, MaxAttempts, DelayMs                                                                     int
+		Success, IsError, Aborted, Risk                                                                                           bool
+		Message, Result                                                                                                           json.RawMessage
+		AssistantMessageEvent                                                                                                     struct{ Type, Delta string }
 	}
 	if err := json.Unmarshal(raw, &r); err != nil {
 		return 0, err
@@ -185,7 +185,7 @@ func (t *turn) Write(raw []byte) (int, error) {
 		}
 		if m.Role == "assistant" {
 			u := m.Usage
-			t.emit("usage", event{"input": u.Input, "output": u.Output, "totalTokens": u.TotalTokens, "cacheRead": u.CacheRead, "cacheWrite": u.CacheWrite, "costTotal": u.Cost.Total})
+			t.emit("usage", event{"input": u.Input, "output": u.Output, "totalTokens": u.TotalTokens, "cacheRead": u.CacheRead, "cacheWrite": u.CacheWrite, "costTotal": u.Cost.Total, "billing": r.Billing})
 			row, _ := m.project()
 			if row.Text != "" {
 				t.emit("assistant_text", event{"text": row.Text, "model": m.Provider + "/" + m.Model, "stopReason": m.StopReason})

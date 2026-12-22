@@ -65,6 +65,7 @@ linhas(pi.stdout, async r => {
     if (d.outcome === "ask") return go({ type: "extension_ui_request", id: r.id, method: "approval", toolName: p.tool, args: p.input, risk: d.risco, title: `${p.tool} ${p.input.path ?? p.input.command ?? ""}\n${d.reason ?? ""}`, timeout: 120000 });
     return motor({ type: "extension_ui_response", id: r.id, value: `Bloqueado pela política: ${d.reason ?? "sem motivo"}` });
   }
+  if (r.type === "message_end" && estado?.cobranca) r.billing = estado.cobranca;
   go(r);
 });
 pi.on("exit", c => { pol.kill(); process.exit(c ?? 1); });
