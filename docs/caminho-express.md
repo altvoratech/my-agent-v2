@@ -1,33 +1,12 @@
-# Pendências
+# Caminho do Express: contexto do que está em aberto
 
-Trabalho em aberto, com o contexto necessário para retomar sem re-descobrir.
-Atualizado em **2026-12-22** (seções 0 e 7; as demais são de 2026-07-25). Ordenado por
-impacto, não por esforço.
-
-O que está **decidido e feito** vive no [CHANGELOG](../CHANGELOG.md). O que a
-suíte prova está em [`testes/`](../testes/). Este arquivo é só o que falta.
+Medições e detalhes de 2026-07-25 para retomar cada assunto sem descobrir tudo de novo. A lista do que fazer é o
+[TODO](../TODO.md). Tudo aqui trata do servidor antigo: antes de investir, veja se a peça vai ser
+[portada ou aposentada](porte-go.md#decisão-em-aberto). O portão tem [documento próprio](portao-delegacao.md).
 
 ---
 
-## 0. Porte para o pi e o Go
-
-Estado, ordem e dependências: [porte para Go](porte-go.md). Decisão na [ADR 0002](adr/0002-pi-como-motor.md).
-O detalhe do servidor fica no [README do `my-agent-server`](../src/my-agent-server/README.md#falta). Os itens 1 a 4 abaixo tratam do
-caminho do Express; antes de investir neles, vale decidir se a peça vai ser portada ou aposentada.
-
-No TUI:
-
-- **Tema Nord:** o cinza dos textos de apoio quase some no fundo dos diálogos (`tui/theme.ts`). Conferir
-  os outros temas junto.
-- **Ideias do TUI do pi que faltam:** agrupar leituras seguidas (o protótipo em Go já agrupa), abrir a mensagem no editor da pessoa e
-  avisar o terminal quando o agente espera resposta.
-- **Reconexão com o Express:** ele não informa se há turno em andamento, então o TUI pode mostrar "pronto"
-  até chegar o próximo evento.
-- **Aprovação da leva inteira:** o servidor Go já manda a lista; aqui a pergunta ainda é uma por uma.
-
----
-
-## 1. Prompts — o fio principal
+## Prompts
 
 **Objetivo declarado:** melhorar os prompts. Os `.md` atuais não agradam; a ideia
 é pegar como referência o formato YAML que a plataforma da Anthropic usa para
@@ -76,41 +55,9 @@ subagente que não existe.
 
 ---
 
-## 2. Portão de delegação — cinco decisões do dono
+## Superfície do agente
 
-As quatro primeiras vieram da revisão final de branch; a quinta foi levantada
-depois que o e2e rodou. Nenhuma é bug — todas são escolhas.
-
-**2.1 `HEAVY_TOOLS` inclui `Bash`/`Edit`/`Write`.** Esses três somam 137 das 265
-chamadas medidas. Um turno normal de implementação (6 `Bash` + 2 `Edit`) vira
-ambíguo e sobe ao juiz, que é perguntado se deveria ter delegado *edições* ao
-`explorer` — um subagente **read-only**. Alternativa: contar só `Read`/`Grep`/`Glob`.
-
-**2.2 O modo observação paga o juiz.** `DELEGATION_GATE=on` liga o bloqueio, mas
-não existe valor que desligue a camada 2 — no default o juiz roda em todo turno
-ambíguo, custando haiku e latência. Sugestão: três estados `off`/`observe`/`on`.
-
-**2.3 `judge(tools)` não recebe o pedido do usuário.** O spec original pedia
-`judge(userPrompt, tools)`. O juiz vê `Read x8` e nada mais: *"leia estes 8
-arquivos"* e *"descubra onde mora X"* são indistinguíveis. É a maior fonte de
-falso positivo do desenho, e `StopHookInput.last_assistant_message` está
-disponível de graça.
-
-**2.4 `followedUp` é coluna morta.** Existe no schema, não está no `INSERT`, e o
-turno que responderia a pergunta (aquele em que o agente reage ao bloqueio)
-retorna cedo pelo caminho anti-loop sem gravar — com a lacuna cristalizada num
-teste que asserta `onAudit` **não** foi chamado. Ou grava, ou tira a coluna.
-
-**2.5 O juiz segura o turno mesmo quando o veredito não muda nada.** *(a mais
-importante das cinco, na minha avaliação — as outras afetam a qualidade do dado,
-esta afeta quem usa a ferramenta.)* Em modo observação o veredito só é gravado,
-mas o juiz roda **síncrono** e trava o fechamento do turno por até 30 s. Com
-1 chamada em 3 não retornando, isso é meio minuto de espera para não produzir
-nada. Proposta: assíncrono quando `DELEGATION_GATE != 'on'`.
-
----
-
-## 3. Superfície do agente — herança não decidida
+Herança não decidida.
 
 **Medido em 2026-07-25** com sonda no evento `system/init`, comparando o mesmo
 minuto na mesma máquina:
@@ -145,7 +92,9 @@ pré-aprovação. Confirmado no cookbook oficial (o agente deles declara
 
 ---
 
-## 4. Guardião — medir em vez de esperar
+## Guardião
+
+Medir em vez de esperar.
 
 A description da tool passou a nomear os grupos indexados (commit `035eaa9`),
 mas **a correção foi feita no escuro**: para saber se funcionou, o plano era usar
@@ -169,7 +118,9 @@ Ativo registrado em `~/Documentos/ativos/ativo-medir-acionamento-de-tool-e-skill
 
 ---
 
-## 5. Radix Themes — integrado, não usado
+## Radix Themes
+
+Integrado, não usado.
 
 `@radix-ui/themes@3.3.0` está instalado e fiado no **web chat** (o TUI não foi
 tocado). A UI está idêntica à de antes: o Radix está **disponível**, não usado.
@@ -211,7 +162,7 @@ que é função pura. A verificação é visual.
 
 ---
 
-## 6. Dívida conhecida
+## Dívida conhecida
 
 **Causa-raiz do travamento 1-em-3 do juiz.** Medido: a mesma chamada haiku leva
 ~2 s isolada, 17–23 s de dentro do hook `Stop`, e 1 rodada em 3 não respondeu em
@@ -245,11 +196,3 @@ criar um `.npmrc` documentando a escolha em vez de depender de lembrar da flag.
 e hoje esse ponteiro aponta para o vazio. Candidatas com contexto suficiente:
 testar `session.ts`/`ai-client.ts`, `log.warn` do FK, e o motor multi-provider
 (ADR 0001).
-
----
-
-## 7. ADR 0001 — resolvido
-
-A quarta opção que faltava, orquestrar processos, virou a decisão da
-[ADR 0002](adr/0002-pi-como-motor.md). A ressalva registrada aqui era que o `guard.ts` não alcança outro
-processo. A resposta foi perguntar à política antes de cada ferramenta, por uma extensão do pi.

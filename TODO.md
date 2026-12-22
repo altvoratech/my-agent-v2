@@ -1,0 +1,64 @@
+# TODO
+
+O que falta fazer. Marque `[x]` ao terminar e apague o item no commit seguinte; o que foi feito fica no
+[CHANGELOG](CHANGELOG.md). As fases do porte, com ordem e critério de pronto, são do
+[plano do porte](docs/porte-go.md).
+
+## Agora
+
+- [ ] **`ciel_map`** (fase 1). Pronto quando: `overview` responde com modelo falso; sem o programa, a ferramenta não aparece.
+- [ ] **Enhancer em Go** (fase 2). Pronto quando: `POST /api/enhance` devolve os campos do Express e usa os 5 últimos pares.
+
+## Depois
+
+### Servidor Go
+
+- [ ] Trazer o `ciel-policy` e a trava de leitura (3a). Pronto quando: um clone limpo passa nas provas sem `CIEL_DIR`.
+- [ ] Web no servidor Go, com a origem do Vite aceita (3b). Pronto quando: conversa, aprovação e enhancer funcionam no navegador.
+- [ ] `/api/providers` e imagens (3c). Pronto quando: as rotas estão na `prova-api.mjs`.
+- [ ] `Default` desfaz um nível de Thinking já enviado na mesma conversa (3d). Hoje o motor mantém o anterior.
+- [ ] Uma lista só de conversas, em vez de `/chats` e `/api/chats` (3d).
+- [ ] O plano de tarefas volta ao painel depois de reiniciar o servidor (3d).
+- [ ] Trazer as conversas de `data/chat.db` para o banco novo (3d).
+- [ ] MCP e delegação, começando por uma ADR (3e).
+- [ ] Avisar as outras telas quando uma pergunta é respondida. Hoje elas só fecham a janela quando o modelo volta a falar.
+- [ ] A tela do Ciel não responde perguntas.
+
+### TUI em Go
+
+- [ ] Lista de conversas e retomada.
+- [ ] `@` para arquivos.
+- [ ] Imagem colada e resumo de colagem grande.
+- [ ] Salvar o modelo e o Thinking escolhidos; temas.
+- [ ] Enhancer (depende da fase 2).
+- [ ] Tokens e contexto usado no rodapé.
+- [ ] Tab colado vira 4 espaços; deveria continuar Tab.
+
+### TUI atual
+
+- [ ] Tema Nord: o cinza dos textos de apoio some no fundo dos diálogos (`tui/theme.ts`). Conferir os outros temas.
+- [ ] Aprovar a leva inteira, como a TUI em Go.
+- [ ] Agrupar leituras seguidas, abrir a mensagem no editor e avisar o terminal quando o agente espera resposta.
+- [ ] Ligar o servidor Go, e não o Express, quando a porta 3001 está livre (fase 4).
+- [ ] Com o Express, pode mostrar "pronto" depois de reconectar: ele não informa se há turno em andamento.
+
+## Decisões da pessoa
+
+- [ ] O que portar ou aposentar: guardião e RAG, subagentes, portão de delegação ([lista](docs/porte-go.md#decisão-em-aberto)).
+      Portão, prompt, herança e guardião, abaixo, só valem se a peça continuar.
+- [ ] Portão: [cinco escolhas](docs/portao-delegacao.md#decisões-em-aberto). A mais importante é o juiz não segurar o turno.
+- [ ] Prompt do Ciel: complementar o preset do Claude Code ou ter identidade própria ([contexto](docs/caminho-express.md#prompts)).
+- [ ] Herança de `~/.claude`: 61 ferramentas em vez de 23 ([contexto](docs/caminho-express.md#superfície-do-agente)).
+- [ ] Radix no web chat: só os tokens ou também os componentes ([contexto](docs/caminho-express.md#radix-themes)).
+- [ ] Guardião: medir se o agente o chama, em vez de esperar o uso ([contexto](docs/caminho-express.md#guardião)).
+
+## Dívida
+
+- [ ] `JUDGE_SYSTEM` cita `Explore`; o subagente se chama `explorer`.
+- [ ] Causa do travamento de 1 em 3 do juiz ([contexto](docs/caminho-express.md#dívida-conhecida)).
+- [ ] Catálogo de modelos repetido em três arquivos das telas atuais.
+- [ ] `log.warn` quando a auditoria falha por chave estrangeira.
+- [ ] Conflito `solid-js` 1.9.12 × 1.9.13, que obriga a usar `--legacy-peer-deps`.
+- [ ] Tipar os 12 `any` do WebSocket (`web/server/session.ts`, `web/client/lib/api.ts`, `useAgentSocket.ts`).
+- [ ] Abrir issues no repositório público; o `CONTRIBUTING.md` já aponta para elas.
+- [ ] Testes em Go do servidor: hoje quem o prova são as provas em Node ([TESTING.md](TESTING.md#o-que-não-está-coberto)).

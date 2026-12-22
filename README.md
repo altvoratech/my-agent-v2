@@ -37,7 +37,7 @@ O **my-agent-v2** é um agente de engenharia de código que orquestra um conjunt
 | [TUI em Go](src/tui-teste/README.md) com Bubble Tea | 🟡 protótipo |
 | Guardião/RAG, subagentes e portão de delegação no servidor Go | ⬜ falta decidir se serão portados |
 
-O que vem primeiro, e por quê: [porte para Go](docs/porte-go.md).
+O que falta: [TODO](TODO.md). O que vem primeiro, e por quê: [porte para Go](docs/porte-go.md). Decisões: [ADRs](docs/adr/README.md).
 
 ## 🧭 Roadmap / Funcionalidades futuras
 

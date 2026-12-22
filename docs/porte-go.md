@@ -9,16 +9,20 @@ motor instalado, o servidor passa a ser Go, e o Express só sai quando o servido
 |---|---|---|
 | Conversas, projeto, git, modelos, `/ws`, `/digest`, `/test` | `src/my-agent-server` | ✅ pronto, com provas |
 | `read`, `write`, `bash`, perguntas e plano de tarefas | `src/my-agent-server/motor` | ✅ pronto |
-| Aprovação em lote | servidor Go e protótipo em Go | ✅ Bubble Tea permite seleção parcial e revogação das permissões da conversa; a TUI atual e a web ainda perguntam uma por uma |
-| Plano e comandos do Tester | `src/tui-teste/bubble` | ✅ painel atualizado por `TodoWrite` e comandos expansíveis; persistência do plano após reinício pendente na fase 3d |
+| Aprovação em lote | servidor Go e TUI em Go | ✅ com seleção parcial; a TUI atual e a web ainda perguntam uma por uma |
+| Perguntas, plano e Tester na TUI em Go | `src/tui-teste/bubble` | ✅ pronto; o plano ainda some se o servidor reiniciar (fase 3d) |
+| Níveis de Thinking e códigos de erro na API | `src/my-agent-server` | ✅ pronto; só a TUI em Go usa |
 | TUI atual (OpenTUI) no servidor Go | `tui/` | ✅ funciona; sozinha, ainda liga o Express |
-| TUI em Go (Bubble Tea) | `src/tui-teste` | 🟡 protótipo escolhido; [o que falta](../src/tui-teste/README.md#falta) |
+| TUI em Go (Bubble Tea) | `src/tui-teste` | 🟡 protótipo escolhido; [o que falta](../TODO.md#tui-em-go) |
 | Web no servidor Go | `web/client` | ⬜ não testada; o servidor recusa a origem do Vite |
 | `ciel_map`, enhancer, providers, uploads, MCP e delegação | — | ⬜ pendente |
 | `ciel-policy` neste repositório | — | ⬜ pendente; **sem ele, quem clona não roda o servidor Go** |
 | Express e SDK da Anthropic | `web/server`, `src/agents`, `src/core` | 🔵 caminho padrão até a fase 4 |
 
 ## Ordem
+
+Em 2026-12-22 os componentes da TUI em Go ([ADR 0003](adr/0003-componentes-da-tui.md)) passaram à frente da
+fase 1, por escolha da pessoa. A próxima continua sendo o `ciel_map`.
 
 | Fase | O que fazer | Depende de |
 |---|---|---|
@@ -97,12 +101,4 @@ Estas peças só existem no caminho do Express. Antes da fase 4, cada uma precis
 
 ## Como conferir
 
-```sh
-npm test && npm run typecheck                         # raiz
-cd src/my-agent-server
-go vet ./... && go test ./...
-node prova.mjs && node prova-api.mjs && node prova-ws.mjs
-cd ../tui-teste && go vet ./... && go test -race ./...
-```
-
-Nada disso chama modelo de verdade.
+Os comandos de cada pasta estão no [TESTING.md](../TESTING.md). Nada disso chama modelo de verdade.

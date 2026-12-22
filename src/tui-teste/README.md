@@ -6,52 +6,37 @@ definitiva, a última fase do [porte](../../docs/porte-go.md). Ainda não substi
 Precisa do servidor compilado e do que ele pede (o pi e o `ciel-policy`).
 
     go build -o bin/ ./bubble
-    node bancada.mjs bubble          # modelo falso; tente markdown, longo, leia, comando, escreva fora e /
-    node bancada.mjs bubble real [pasta]   # modelo de verdade, com o seu login; só lê arquivos
+    node bancada.mjs bubble          # modelo falso; tente markdown, comando, pergunte e /
+    node bancada.mjs bubble real [pasta]   # modelo de verdade, com o seu login; só lê e pergunta
 
-Com `MY_AGENT_TOOLS=read,write,bash` na frente, o modo `real` também escreve e roda comandos: dentro da
+Com `MY_AGENT_TOOLS=read,write,bash,ask_question` na frente, o modo `real` também escreve e roda comandos: dentro da
 pasta ele escreve sem perguntar, então use uma pasta de teste. As conversas são descartadas ao sair, mas
 a sessão do pi fica em `~/.my-agent/sessions`.
 
 - `chat/`: conversa com o servidor, estado e comandos `/`. Não conhece a tela.
-- `bubble/`: a tela. Bubble Tea v2, com Bubbles, Lip Gloss, Glamour e Chroma.
+- `bubble/`: a tela. Bubble Tea v2, com Bubbles, Lip Gloss, Glamour e Chroma. Toda janela sai de `janela.go`, e as
+  cores, de `tema.go` ([ADR 0003](../../docs/adr/0003-componentes-da-tui.md)).
 
-Testes: `go test -race ./...`.
+Testes, telas de referência e o roteiro da bancada: [TESTING.md](../../TESTING.md).
 
 ## O que tem
 
-- **Aprovação em lote:** `↑↓` escolhem a ação, `Espaço` ou clique na caixa marca/desmarca. `Enter` confirma
-  a seleção após uma mudança: as desmarcadas são negadas. Sem editar, `y` permite todas e `u` separa a leva.
-  `n` nega todas, Esc interrompe. `Tab` alterna lista e detalhes; `PgUp`/`PgDn` e roda rolam a prévia.
-  Em 140 colunas ou mais a lista fica ao lado da prévia. Abaixo de 32×11 é preciso ampliar para decidir.
-- **Permissões da conversa:** `a` mostra quais ferramentas serão liberadas, inclusive com outros argumentos;
-  `Enter` confirma e Backspace volta. `/revogar` cancela essas permissões. A política continua valendo.
-  Um pedido aprovado em lote com argumentos alterados exige nova revisão.
-- **Resumo do que ele fez:** `+ 2 comandos · 1 leitura`; o clique abre, Ctrl+O abre tudo.
-- **Código em painel próprio**, também na aprovação e nos comandos do `/test`. `↳` indica continuação visual;
-  `Ctrl+L` alterna a numeração de blocos com várias linhas. `Ctrl+O` expande também os comandos do Tester.
-- **Plano de tarefas:** as atualizações de `TodoWrite` substituem o painel anterior, com progresso e estado por tarefa.
-- **Raciocínio:** `/effort` escolhe o nível; o texto aparece enquanto chega e depois fica recolhido.
-- **Parar:** Esc duas vezes, Ctrl+C, ou escrever `stop`.
+A interface é em inglês; o que o modelo e a pessoa escrevem fica como está.
 
+- **Aprovação:** `y` permite, `n` nega, `Esc` interrompe. Em uma leva, `↑↓` andam, `Espaço` ou clique marca e
+  desmarca, `Enter` confirma a seleção, `u` pergunta uma por uma e `Tab` alterna lista e detalhes. Em 140 colunas ou
+  mais a lista fica ao lado. Abaixo de 32×11 é preciso ampliar para decidir.
+- **Permissões da conversa:** `a` mostra quais ferramentas serão liberadas, inclusive com outros argumentos; `Enter`
+  confirma. `/revoke` cancela. A política continua valendo, e pedido aprovado em lote que muda exige nova revisão.
+- **Perguntas do modelo:** uma por vez, com opções ou texto livre; `Esc` pula. As respostas saem juntas no fim.
+- **Modelos e Thinking:** `/model` e `/thinking` mostram o que a API informa. Modelo sem níveis não mostra Thinking.
+- **Plano de tarefas:** fixo acima do campo; o clique mostra tudo.
+- **Resumo do que ele fez:** `+ 2 commands · 1 read`; o clique abre, `Ctrl+O` abre tudo.
+- **Código em painel próprio:** `↳` indica continuação visual; `Ctrl+L` liga e desliga os números.
+- **Parar:** `Esc` duas vezes, `Ctrl+C`, ou escrever `stop`.
 - **Reconexão:** se o servidor cair, avisa e volta sozinha; mensagem que não chegou volta para o campo.
 
-## Falta
-
-- [ ] perguntas do modelo (`ask_question`): por isso o modo `real` deixa essa ferramenta de fora
-- [ ] `@` para arquivos, imagem colada e o resumo de colagens grandes
-- [ ] lista de conversas e retomada
-- [ ] temas, e salvar o modelo e o raciocínio escolhidos
-- [ ] enhancer
-- [ ] tokens e contexto usado
-- [ ] Tab colado vira 4 espaços
-
-## Conferir com modelo falso
-
-Na bancada, envie `juntos:[["bash",{"command":"echo um"}],["bash",{"command":"echo dois"}],["bash",{"command":"echo três"}]]`.
-Pressione `↓`, `Espaço` e `Enter`. Confira `3 comandos · 1 negada` e expanda com `Ctrl+O`.
-`/test validação completa` mostra duas chamadas e um plano atualizado; `markdown` exercita o painel de Go.
-Para medir o reaproveitamento dos painéis durante o streaming: `go test ./bubble -bench Streaming -benchmem`.
+O que falta está no [TODO](../../TODO.md#tui-em-go).
 
 ## Por que Bubble Tea
 

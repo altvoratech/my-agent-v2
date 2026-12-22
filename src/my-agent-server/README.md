@@ -83,13 +83,4 @@ A tela do digest vem do pi, sob licença MIT (`internal/exporthtml/LICENSE`).
 
 ## Falta
 
-A ordem e as dependências estão no [plano do porte](../../docs/porte-go.md).
-
-- [ ] web do my-agent: só a TUI foi testada; a porta e a origem do Vite ainda precisam de ajuste
-- [ ] juntar as duas listas de conversa: `/chats` (Ciel) e `/api/chats` (my-agent)
-- [ ] `/api/providers`, `/api/enhance` e uploads (imagem é recusada com aviso)
-- [ ] esforço "Padrão" não desfaz um esforço escolhido antes na mesma conversa
-- [ ] a TUI ainda liga o Express sozinha se nada estiver na porta 3001
-- [ ] o plano de tarefas some do painel se o servidor reiniciar (o modelo ainda o tem); a tela do Ciel não responde perguntas
-- [ ] trazer o `ciel-policy` para cá e passar a trava de leitura para ele
-- [ ] `ciel_map`, MCP e delegação
+Está no [TODO](../../TODO.md#servidor-go); a ordem e as dependências, no [plano do porte](../../docs/porte-go.md).

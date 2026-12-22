@@ -178,3 +178,35 @@ verdade está no disco.
 O nicho legítimo do guardião é estreito — como uma biblioteca ou API **externa**
 deve ser usada segundo a documentação oficial. Forçar a chamada por portão
 resolveria o sintoma errado. Fica registrado como achado, fora de escopo.
+
+## Decisões em aberto
+
+As quatro primeiras vieram da revisão final de branch; a quinta foi levantada
+depois que o e2e rodou. Nenhuma é bug — todas são escolhas.
+
+**1. `HEAVY_TOOLS` inclui `Bash`/`Edit`/`Write`.** Esses três somam 137 das 265
+chamadas medidas. Um turno normal de implementação (6 `Bash` + 2 `Edit`) vira
+ambíguo e sobe ao juiz, que é perguntado se deveria ter delegado *edições* ao
+`explorer` — um subagente **read-only**. Alternativa: contar só `Read`/`Grep`/`Glob`.
+
+**2. O modo observação paga o juiz.** `DELEGATION_GATE=on` liga o bloqueio, mas
+não existe valor que desligue a camada 2 — no default o juiz roda em todo turno
+ambíguo, custando haiku e latência. Sugestão: três estados `off`/`observe`/`on`.
+
+**3. `judge(tools)` não recebe o pedido do usuário.** O spec original pedia
+`judge(userPrompt, tools)`. O juiz vê `Read x8` e nada mais: *"leia estes 8
+arquivos"* e *"descubra onde mora X"* são indistinguíveis. É a maior fonte de
+falso positivo do desenho, e `StopHookInput.last_assistant_message` está
+disponível de graça.
+
+**4. `followedUp` é coluna morta.** Existe no schema, não está no `INSERT`, e o
+turno que responderia a pergunta (aquele em que o agente reage ao bloqueio)
+retorna cedo pelo caminho anti-loop sem gravar — com a lacuna cristalizada num
+teste que asserta `onAudit` **não** foi chamado. Ou grava, ou tira a coluna.
+
+**5. O juiz segura o turno mesmo quando o veredito não muda nada.** *(a mais
+importante das cinco, na minha avaliação — as outras afetam a qualidade do dado,
+esta afeta quem usa a ferramenta.)* Em modo observação o veredito só é gravado,
+mas o juiz roda **síncrono** e trava o fechamento do turno por até 30 s. Com
+1 chamada em 3 não retornando, isso é meio minuto de espera para não produzir
+nada. Proposta: assíncrono quando `DELEGATION_GATE != 'on'`.
