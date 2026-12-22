@@ -20,6 +20,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 - **TUI: busca aproximada** — `g62s` acha `GPT-6.2 Sol`. Vale para os menus, o `/` e o `@`. O `tui/fuzzy.ts` vem do pi (MIT).
 - **TUI: resultado das ferramentas** — Ctrl+O (ou `/tools`) mostra um resumo de todas; o clique abre ou fecha uma, inteira. O `bash` mostra o comando e o fim da saída; escrita e edição mostram o conteúdo. O servidor Go guarda até 2 KB por ferramenta, e no `bash` agora ficam o começo e o fim. Com o Express não há resultado para mostrar.
 - **TUI: custo diz quem paga** — `≈$0.0924 · assinatura` quando o login é de um plano (o valor é estimativa) e `uso extra` com o login do Claude, que o pi avisa ser cobrado por token fora do Claude Code. Com chave de API, só o valor.
+- **Aprovação da leva inteira (servidor Go)** — o pedido de aprovação passa a dizer o que o modelo quer fazer em seguida (`next`), com o identificador de cada chamada (`toolId`). A tela pode mostrar tudo de uma vez; por ora só o protótipo em Go usa.
+- **`src/tui-teste` (Go, protótipo)** — tela de conversa com Bubble Tea, base da TUI definitiva: aprovação em janela para a leva inteira, resumo do que o modelo fez, código em painel próprio, escolha do raciocínio e Esc duas vezes para parar. Não substitui o TUI atual.
+- **`docs/porte-go.md` e `AGENTS.md`** — estado de cada parte, ordem do porte com dependências, e as regras do projeto para agentes de código.
 - **Log do servidor Go no formato do Express** — `my-agent-server.log` e `.jsonl`, separados do `app.jsonl` para não misturar com a medição do portão de delegação. Acrescenta tokens, custo, duração e quem aprovou.
 - **`/digest`** — resumo da conversa em HTML (turnos, ferramentas, tokens, custo e decisões), no TUI e no terminal. Só no servidor Go; com o Express o TUI avisa que não há.
 - **Provas do servidor Go** — `prova.mjs` (motor), `prova-api.mjs` (cada rota comparada com o Express) e `prova-ws.mjs`, todas com modelo falso, perfil e bancos temporários.
@@ -36,7 +39,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 - **`testes/`** — registro organizado da suíte em cinco documentos: panorama, inventário caso a caso (incluindo o que **não** tem teste nenhum), o que a suíte prova de fato, histórico honesto das falhas encontradas, e o que melhorar priorizado.
 - **`docs/portao-delegacao.md`** — documentação do portão: o problema medido que o originou (150 leituras inline contra 6 delegações em 323 chamadas), as duas camadas de decisão, o registro em SQLite e o que ficou deliberadamente de fora.
 - **Modelos Claude 5 no seletor** — `claude-opus-5` e `claude-sonnet-5` entram nos catálogos do web chat e do TUI, com janela de contexto de 1M cada. IDs conferidos na skill `claude-api` e ambos **verificados em execução real** contra a assinatura antes de entrar. O default do servidor segue `claude-sonnet-4-6`.
-- **Repositório público** — publicado em `altvoratech/my-agent-v2`. O remote privado da Genildocs continua como `origin`; o público entrou como `altvora`.
+- **Repositório público** — publicado em `altvoratech/my-agent-v2`. É o `origin` do projeto.
 - **`CONTRIBUTING.md`** — guia de contribuição. Documenta o que não é óbvio de fora: `npm test` roda **offline** (sem Neon, Jina ou chave de API), então mexer em lógica pura, guard, chunker, portão ou UI não exige credencial nenhuma. Registra as invariantes que um PR não pode quebrar — nenhum teste padrão chama modelo, lógica decisória em função pura, dependência cara por injeção, `src/core/` não importa de `web/`, imports com extensão `.ts` sob NodeNext — e o padrão de commit do repositório.
 - **Metadados no `package.json`** — `name`, `version`, `description`, `license`, `repository`, `homepage`, `bugs` e `engines`. `"private": true` impede publish acidental no npm agora que existe `name`: o projeto é uma aplicação, não uma lib.
 - **`JUDGE_TIMEOUT_MS` e `STOP_HOOK_TIMEOUT_S` configuráveis por variável de ambiente** — para remedir o prazo do juiz sem editar código.
@@ -56,6 +59,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ### Corrigido
 
+- **Servidor Go: tempo da ferramenta sem a espera pela aprovação** — uma leitura rápida aparecia com 14 s porque contava o tempo que a pessoa levou para responder.
 - **TUI: painel de tarefas e aprovação em janela baixa** — o painel não sobrepõe mais as linhas, e um comando comprido não empurra os botões para fora: o card avisa quantas linhas não couberam. A tecla da aprovação (`y`/`n`) não cai mais no campo de mensagem.
 - **TUI: mensagem perdida com a conexão caída** — o envio era descartado em silêncio, mas a mensagem aparecia na tela como enviada.
 - **TUI: "pronto" antes da hora** — o fim de um bloco de texto era tratado como fim do turno, e um Ctrl+C nesse intervalo fechava o app. Agora só o `result` encerra; durante o turno, o primeiro Ctrl+C para e um segundo em até 3 s fecha.

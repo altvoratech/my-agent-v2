@@ -43,15 +43,15 @@ Existe no schema, não está no `INSERT`, não é lida em lugar nenhum. O turno 
 
 ## Bloco 2 — Executar o que já existe
 
-### 2.1 Rodar o e2e pela primeira vez
+### 2.1 Repetir o e2e
 
 ```bash
 npm run e2e:portao
 ```
 
-Gasta token real (haiku). É o único caminho que exercita o juiz de verdade e a **reentrância** — `query()` chamado de dentro de um hook `Stop` de outro `query()`. Nunca aconteceu.
+Gasta token real (haiku). É o único caminho que exercita o juiz de verdade e a **reentrância** — `query()` chamado de dentro de um hook `Stop` de outro `query()`.
 
-É o teste de maior valor por execução que existe no projeto agora, e o de maior risco de surpresa.
+Rodou pela primeira vez em 2026-07-25 e derrubou duas suposições ([o-que-falhou.md](o-que-falhou.md)). Uma rodada em três travou; falta repetir para confirmar essa taxa.
 
 ### 2.2 Calibrar o limiar com dado
 
@@ -112,7 +112,7 @@ Ordenado por risco, não por facilidade.
 
 ## Sugestão de ordem
 
-1. Rodar o e2e (2.1) — pode mudar tudo o que vem depois.
+1. Repetir o e2e (2.1) para medir a taxa de travamento.
 2. Decidir os quatro pontos do Bloco 1 — sem isso, os dados coletados podem não responder à pergunta.
 3. Corrigir `countOf` (3.1) antes de acumular dados.
 4. Deixar o portão em observação alguns dias e calibrar (2.2).

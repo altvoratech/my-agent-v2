@@ -22,7 +22,9 @@ do original vira trabalho de manutenção.
 3. **A segurança fica fora do motor.** Uma extensão pequena pergunta antes de cada ferramenta, e
    quem responde é a política, em outro processo. Se a ponte não responder, o pedido é recusado.
 4. **O porte é por partes.** O Express e o `claude-agent-sdk` ficam até o servidor Go cobrir tudo,
-   e saem juntos no fim.
+   e saem juntos no fim. A ordem está no [plano do porte](../porte-go.md).
+5. **A TUI definitiva também será em Go**, com Bubble Tea, e é a última fase. Até lá a `tui/` continua
+   (acrescentado em 2026-12-22, depois do teste em [`src/tui-teste`](../../src/tui-teste/README.md)).
 
 ```
 tela ↔ my-agent-server (Go) ↔ motor/entrada.mjs ↔ pi (npm)

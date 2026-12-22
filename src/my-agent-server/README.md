@@ -20,7 +20,7 @@ Servidor em Go que vai substituir o Express. Fica entre as telas e o motor (pi).
     go build -o bin/my-agent-server . && go test ./...
     node prova.mjs             # motor: 15 verificações
     node prova-api.mjs         # compara cada rota com o Express: 40 verificações
-    node prova-ws.mjs          # /ws: 47 verificações
+    node prova-ws.mjs          # /ws: 50 verificações
     node prova-ws.mjs tui      # abre a TUI do my-agent em cima do pi, com modelo falso
     node prova.mjs tela 4819   # abre a tela do Ciel, com modelo falso
 
@@ -43,6 +43,12 @@ O `bash` pergunta a cada comando. Com "sempre" na TUI ele para de perguntar, men
 política marca (`git push`, `git reset --hard`...). Comando que cita arquivo de segredo é negado,
 e o comando não recebe as variáveis de ambiente com nome de chave ou senha. É trava contra
 descuido, não isolamento: um script do projeto ainda lê o que a sua conta lê.
+
+Quando o modelo pede várias ferramentas na mesma mensagem, o motor pergunta uma por vez. O pedido
+(`approval_request`) leva em `next` as que vêm depois, e em `toolId` a chamada em questão, para a tela mostrar
+todas juntas. Quem responde a cada uma continua sendo a tela: a que muda depois de aprovada, ou que a política
+marca, tem que ser perguntada de novo. Por ora só o [protótipo em Go](../tui-teste/README.md) usa isso. A espera
+pela resposta não entra no tempo da ferramenta.
 
 No `/test` os comandos rodam sem perguntar, porque rodar `/test` já é a autorização; o que a
 política marca ainda pergunta. Ele não tem ferramenta de escrita, mas um comando pode escrever.
@@ -76,6 +82,8 @@ O HTML contém a conversa inteira, inclusive o que as ferramentas leram: não co
 A tela do digest vem do pi, sob licença MIT (`internal/exporthtml/LICENSE`).
 
 ## Falta
+
+A ordem e as dependências estão no [plano do porte](../../docs/porte-go.md).
 
 - [ ] web do my-agent: só a TUI foi testada; a porta e a origem do Vite ainda precisam de ajuste
 - [ ] juntar as duas listas de conversa: `/chats` (Ciel) e `/api/chats` (my-agent)

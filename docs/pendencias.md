@@ -11,18 +11,19 @@ suíte prova está em [`testes/`](../testes/). Este arquivo é só o que falta.
 
 ## 0. Porte para o pi e o Go
 
-Decisão na [ADR 0002](adr/0002-pi-como-motor.md). A lista do que falta no servidor fica em um lugar só,
-o [README do `my-agent-server`](../src/my-agent-server/README.md#falta). Os itens 1 a 4 abaixo tratam do
+Estado, ordem e dependências: [porte para Go](porte-go.md). Decisão na [ADR 0002](adr/0002-pi-como-motor.md).
+O detalhe do servidor fica no [README do `my-agent-server`](../src/my-agent-server/README.md#falta). Os itens 1 a 4 abaixo tratam do
 caminho do Express; antes de investir neles, vale decidir se a peça vai ser portada ou aposentada.
 
 No TUI:
 
 - **Tema Nord:** o cinza dos textos de apoio quase some no fundo dos diálogos (`tui/theme.ts`). Conferir
   os outros temas junto.
-- **Ideias do TUI do pi que faltam:** agrupar leituras seguidas, abrir a mensagem no editor da pessoa e
+- **Ideias do TUI do pi que faltam:** agrupar leituras seguidas (o protótipo em Go já agrupa), abrir a mensagem no editor da pessoa e
   avisar o terminal quando o agente espera resposta.
 - **Reconexão com o Express:** ele não informa se há turno em andamento, então o TUI pode mostrar "pronto"
   até chegar o próximo evento.
+- **Aprovação da leva inteira:** o servidor Go já manda a lista; aqui a pergunta ainda é uma por uma.
 
 ---
 

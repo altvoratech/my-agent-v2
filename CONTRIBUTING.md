@@ -12,7 +12,7 @@ Este é o ponto que costuma surpreender. A suíte de testes roda **offline**:
 
 ```bash
 npm install
-npm test        # 134 casos, ~340 ms, zero chamada de rede
+npm test        # 162 casos, ~1 s, zero chamada de rede
 ```
 
 Sem Neon, sem Jina, sem chave da Anthropic. Se a tua contribuição é no guard de
@@ -132,7 +132,7 @@ O [Roadmap do README](README.md#-roadmap--funcionalidades-futuras) lista as
 direções abertas. Duas observações honestas sobre elas:
 
 - **Motor multi-provider** já tem direção: o pi como processo separado, atrás de um
-  servidor em Go ([ADR 0002](docs/adr/0002-pi-como-motor.md)). Ainda depende de um
+  servidor em Go ([ADR 0002](docs/adr/0002-pi-como-motor.md), [plano](docs/porte-go.md)). Ainda depende de um
   binário que não está neste repositório; abra uma issue antes de começar.
 - **Cobertura de teste** é a lacuna mais fácil de atacar e a de retorno mais
   imediato: o RAG (`src/agents/guardian.ts`, `consultor.ts`) e o transporte

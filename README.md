@@ -20,7 +20,7 @@ código, roda comandos e responde **ancorado na documentação oficial** via RAG
 [![Neon](https://img.shields.io/badge/Neon_+_pgvector-00E599?logo=postgresql&logoColor=white)](https://neon.tech/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-<sub>Tudo em TypeScript, rodado com <code>tsx</code> e <code>Bun</code> · single-user, local-first · toda ação que mexe no sistema passa por <b>aprovação</b></sub>
+<sub>TypeScript, rodado com <code>tsx</code> e <code>Bun</code>, com o servidor em porte para <b>Go</b> · single-user, local-first · toda ação que mexe no sistema passa por <b>aprovação</b></sub>
 
 </div>
 
@@ -28,9 +28,20 @@ código, roda comandos e responde **ancorado na documentação oficial** via RAG
 
 O **my-agent-v2** é um agente de engenharia de código que orquestra um conjunto de subagentes especialistas (explorer, reviewer, planner, architect, critic, scribe) sobre o Claude Agent SDK. O agente principal lê, edita e executa comandos no teu projeto — sempre com guard de segurança em duas camadas e aprovação human-in-the-loop. Respostas sobre APIs e frameworks são ancoradas por código: o retriever busca no Neon/pgvector (via embeddings Jina) antes de qualquer `query()`, com catálogo de fontes declarado em `sources/manifest.json`. Conversas, imagens e exemplos do prompt enhancer persistem em SQLite local. A interface existe em dois sabores sobre o mesmo backend WebSocket: um web chat rico em React 18 + Vite + Tailwind e um TUI no terminal em OpenTUI (core Zig) + SolidJS, rodado com Bun.
 
+## 📍 Estado do projeto
+
+| Parte | Estado |
+|---|---|
+| Web chat, TUI e CLI sobre Express + Claude Agent SDK | ✅ caminho padrão; é o que este README descreve |
+| [Servidor em Go](src/my-agent-server/README.md) com o pi como motor | 🟡 atende o TUI; faltam web, enhancer, providers, uploads, MCP e delegação |
+| [TUI em Go](src/tui-teste/README.md) com Bubble Tea | 🟡 protótipo |
+| Guardião/RAG, subagentes e portão de delegação no servidor Go | ⬜ falta decidir se serão portados |
+
+O que vem primeiro, e por quê: [porte para Go](docs/porte-go.md).
+
 ## 🧭 Roadmap / Funcionalidades futuras
 
-- **Multi-provider / agnóstico de modelo** — em progresso: um servidor em Go (`src/my-agent-server`) usa o [pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) como motor instalado, sem fork, e já atende o TUI. O Express segue como caminho padrão até o porte terminar ([ADR 0002](docs/adr/0002-pi-como-motor.md), [o que falta](src/my-agent-server/README.md#falta)).
+- **Multi-provider / agnóstico de modelo** — em progresso: um servidor em Go (`src/my-agent-server`) usa o [pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) como motor instalado, sem fork, e já atende o TUI. O Express segue como caminho padrão até o porte terminar ([ADR 0002](docs/adr/0002-pi-como-motor.md), [plano do porte](docs/porte-go.md)).
 - **Polish do TUI (estilo OpenCode)** — em progresso: labels em badge ✅, borda esquerda colorida ✅, thinking colapsável/esmaecido ✅, tasklist ✅. Próximos: sidebar de contexto (tokens / % / custo / MCPs conectados) e thinking com duração ("Thought · 776ms").
 - **Colar imagem no TUI** — planejado: paridade com o web chat; helper de clipboard por plataforma (no Windows via PowerShell `Get-Clipboard -Format Image`); o backend já é multimodal, falta a captura no lado do terminal.
 - **Memória curada do agente** — planejado: fatos destilados que o próprio agente decide guardar, além do histórico bruto já persistido no SQLite — por exemplo, uma tabela `memories` no chat-store com tools de leitura e escrita.
@@ -173,13 +184,13 @@ src/
     logger.ts     Log JSONL + .log legível + EventEmitter (para a UI)
   my-agent-server/  Servidor em Go que vai substituir o Express, com o pi como motor (em porte)
   pi-sdk/           Instala o pi em versão exata + os exemplos oficiais do SDK
+  tui-teste/        Protótipo da TUI em Go, com Bubble Tea
   pi-rpc-go/        Primeiro teste da ideia: Go falando com o pi por RPC (só referência)
 web/
   server/         Express + WebSocket
     ai-client.ts  query() do SDK: streaming, effort, canUseTool, hooks
     session.ts    sessão por chat: streaming (texto/thinking), aprovação, /compact, histórico
     server.ts     rotas REST + WS, git diff/numstat, /api/enhance, /api/project/info
-    enhance.ts    prompt enhancer (Haiku one-shot + few-shot dos exemplos aprovados)
     chat-store.ts SQLite: chats, mensagens (texto/thinking), imagens, prompt_examples
     uploads.ts    persistência das imagens coladas (valida tipo/tamanho/IO)
   client/         React 18 + Vite + Tailwind 3 (chat, painéis, palette, modais)
@@ -193,7 +204,7 @@ tui/              Cliente no terminal — OpenTUI + SolidJS (Bun)
   components/     DialogSelect (lista fuzzy reusável: modelo/effort/tema/comandos)
   screens/        ChatListScreen (lista) · ChatScreen (chat + dialogs + footer + slash)
 testes/           Documentação da suíte — inventário, o que provou, o que falhou, o que falta
-docs/             ADRs, documentação do portão de delegação e screenshots
+docs/             ADRs, plano do porte para Go, documentação do portão de delegação e screenshots
 ```
 
 > ⚙️ O TUI exige `bunfig.toml` com `preload = ["@opentui/solid/preload"]` — é o que liga o transform de
@@ -314,8 +325,8 @@ my-agent-tui /outro/caminho           # ou passe o diretório explicitamente
 > O launcher captura o `$PWD` de onde você chamou e envia como `cwd` ao backend (que o valida e registra
 > como projeto recente). O diretório atual aparece no header do TUI.
 
-**Servidor em Go (experimental)** — o TUI sobre o pi, com modelos de vários provedores. Por enquanto só
-lê arquivos com modelo real, e depende do binário `ciel-policy`, que **ainda não está neste repositório**.
+**Servidor em Go (experimental)** — o TUI sobre o pi, com modelos de vários provedores. Com modelo real,
+por padrão só lê arquivos (`MY_AGENT_TOOLS` libera escrita e comandos), e depende do binário `ciel-policy`, que **ainda não está neste repositório**.
 Como compilar, provar e ligar: [`src/my-agent-server`](src/my-agent-server/README.md).
 
 **CLI**
@@ -330,7 +341,7 @@ npm run typecheck                              # tsc servidor (NodeNext) + clien
 ## 🧪 Testes
 
 ```bash
-npm test               # suíte completa — 138 casos, ~600 ms, zero chamada de modelo
+npm test               # suíte completa — 162 casos, ~1 s, zero chamada de modelo
 npm run test:watch     # modo watch (Vitest)
 npm run e2e:portao     # opt-in: exercita o juiz haiku de verdade (gasta token)
 ```
@@ -354,7 +365,7 @@ O diretório [`testes/`](testes/) documenta o estado real da verificação — n
 | [testes/o-que-melhorar.md](testes/o-que-melhorar.md) | Lacunas, dívida conhecida e decisões pendentes, priorizadas |
 
 > ⚠️ Cobertura honesta: o **RAG inteiro** (`guardian.ts`, `consultor.ts`), o transporte WebSocket
-> (`session.ts`, `ai-client.ts`) e o TUI **não têm teste**. A lista completa está no
+> (`session.ts`, `ai-client.ts`) e as telas do TUI **não têm teste**. A lista completa está no
 > [inventário](testes/inventario.md#o-que-não-tem-teste-nenhum).
 
 ---
