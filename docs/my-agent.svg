@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 220" width="1080" height="220" role="img" aria-labelledby="title desc">
+  <title id="title">my-agent</title>
+  <desc id="desc">Símbolo de terminal e nome my-agent sobre montanhas violetas, com estrelas e uma lua azul.</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".42">
+      <stop stop-color="#080f2c"/><stop offset=".54" stop-color="#19194a"/><stop offset="1" stop-color="#463581"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#71efff" stop-opacity=".85"/><stop offset=".45" stop-color="#558cf6" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#926dff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="moon" x2="0" y2="1">
+      <stop stop-color="#c1ffff"/><stop offset="1" stop-color="#57cef9"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="1080" height="220" rx="18"/></clipPath>
+    <path id="star" d="M0-9 1.8-2 9 0 1.8 2 0 9-1.8 2-9 0-1.8-2Z"/>
+  </defs>
+  <g clip-path="url(#frame)">
+    <path fill="url(#sky)" d="M0 0H1080V220H0Z"/>
+    <ellipse cx="920" cy="148" rx="292" ry="219" fill="url(#halo)"/>
+    <g fill="#c4eaff">
+      <circle cx="36" cy="83" r="1"/><circle cx="96" cy="31" r="1.4"/><circle cx="143" cy="82" r="1.6"/>
+      <circle cx="220" cy="52" r="1"/><circle cx="274" cy="26" r="1.2"/><circle cx="343" cy="54" r="1"/>
+      <circle cx="461" cy="32" r="1.6"/><circle cx="546" cy="53" r="1"/><circle cx="680" cy="28" r="1.4"/>
+      <circle cx="744" cy="59" r="1"/><circle cx="854" cy="33" r="1.4"/><circle cx="960" cy="48" r="1"/>
+      <circle cx="1047" cy="76" r="1.6"/><circle cx="836" cy="118" r="1"/><circle cx="202" cy="129" r="1.2"/>
+      <use href="#star" x="180" y="59"/><use href="#star" x="812" y="46"/><use href="#star" x="1008" y="29"/>
+    </g>
+    <circle cx="920" cy="136" r="61" fill="url(#moon)"/>
+    <path fill="#544798" d="M0 134 84 98 182 146 228 135 333 170 410 163 542 200 726 181 821 145 852 153 942 119 977 139 1040 102 1080 115V220H0Z"/>
+    <path fill="#332e70" d="M0 127 76 157 130 143 240 181 304 169 449 196 571 210 703 187 785 171 851 180 937 147 991 155 1080 121V220H0Z"/>
+    <path fill="#171d48" d="M0 164 62 151 153 186 212 175 321 198 401 193 553 218 728 195 838 188 891 170 939 178 1014 142 1080 160V220H0Z"/>
+    <path fill="#0a112d" d="M0 178 95 202 141 196 295 220H689L799 203 914 199 1024 177 1080 181V220H0Z"/>
+    <g transform="translate(-25 -3)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="11">
+      <path stroke="#68f5ed" d="m290 88 23 21-23 21m33 2h21"/>
+      <g stroke="#f6faff">
+        <path d="M380 134V91m0 16c0-22 33-24 33 0v27m0-27c0-22 33-24 33 0v27"/>
+        <path d="m465 91 20 43m20-43-24 53q-5 12-17 10M526 114h22"/>
+        <path d="M611 91v43m0-22a21 22 0 1 1-42 0 21 22 0 1 1 42 0"/>
+        <path d="M673 91v43c0 22-22 26-38 17m38-39a21 22 0 1 1-42 0 21 22 0 1 1 42 0"/>
+        <path d="M693 112h41c0-29-41-30-41 0 0 22 23 28 38 17"/>
+        <path d="M754 134V91m0 19c0-25 39-28 39-1v25m26-58v45q0 15 16 13m-28-42h27"/>
+      </g>
+    </g>
+  </g>
+</svg>
