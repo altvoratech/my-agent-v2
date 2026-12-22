@@ -119,7 +119,7 @@ func TestQuestionSizes(t *testing.T) {
 	for _, size := range sizes {
 		m := sample(size[0], size[1])
 		m.state.Asking = &chat.Asking{ID: "q", List: []chat.Question{big, big}}
-		m.quiz = newQuiz(m.state.Asking, quiz{})
+		m.quiz = newQuiz(m.state.Asking)
 		check := func(what string, wants ...string) {
 			t.Helper()
 			o := m.question()
@@ -156,7 +156,7 @@ func TestQuestionSizes(t *testing.T) {
 	}
 	m := sample(30, 10)
 	m.state.Asking = &chat.Asking{ID: "q", List: []chat.Question{big}}
-	m.quiz = newQuiz(m.state.Asking, quiz{})
+	m.quiz = newQuiz(m.state.Asking)
 	if m = m.reply("enter"); m.state.Asking.Sent || !strings.Contains(ansi.Strip(m.question().text), "Enlarge") {
 		t.Error("tela pequena demais não responde às cegas")
 	}
@@ -166,7 +166,7 @@ func TestQuestionEscapes(t *testing.T) {
 	bad := "a\x1b[2J\r\x1b]0;x\x07b"
 	m := sample(80, 24)
 	m.state.Asking = &chat.Asking{ID: "q", List: []chat.Question{{Question: bad, Header: bad, Options: []chat.Option{{Label: bad, Description: bad}, {Label: "x"}}}}}
-	m.quiz = newQuiz(m.state.Asking, quiz{})
+	m.quiz = newQuiz(m.state.Asking)
 	out := m.View().Content
 	for _, seq := range []string{"\x1b[2J", "\r", "\x1b]0", "\x07"} {
 		if strings.Contains(out, seq) {

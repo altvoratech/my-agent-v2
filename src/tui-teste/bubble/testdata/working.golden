@@ -1,0 +1,120 @@
+=== 40x12
+my-agent  projeto
+────────────────────────────────────────
+┃ Siga o plano
+┃
+
+  ~ $ go test ./...
+
+  ◉ Tasks · 1/3 · Corrigir o valor
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  ⣾  working 0s · Esc to stop
+=== 80x24
+my-agent  projeto
+────────────────────────────────────────────────────────────────────────────────
+┃
+┃ Siga o plano
+┃
+
+  ~ $ go test ./...
+
+
+
+
+
+
+
+
+  Tasks · 1/3
+    ✓ Achar os testes
+    ◉ Corrigir o valor
+    ⊘ Publicar · blocked by Corrigir o valor
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  ⣾  working 0s · Esc to stop
+=== 110x30
+my-agent  projeto
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┃
+┃ Siga o plano
+┃
+
+  ~ $ go test ./...
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  Tasks · 1/3
+    ✓ Achar os testes
+    ◉ Corrigir o valor
+    ⊘ Publicar · blocked by Corrigir o valor
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  ⣾  working 0s · Esc to stop
+=== 160x50
+my-agent  projeto
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┃
+┃ Siga o plano
+┃
+
+  ~ $ go test ./...
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  Tasks · 1/3
+    ✓ Achar os testes
+    ◉ Corrigir o valor
+    ⊘ Publicar · blocked by Corrigir o valor
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  ⣾  working 0s · Esc to stop

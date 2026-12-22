@@ -1,0 +1,120 @@
+=== 40x12
+my-agent  projeto
+╭──────────────────────────────────────╮
+│  Run command                 1 of 3  │
+│  ! The policy requires your confir…  │
+│  › [✓] $ Run git push                │
+│    $ git push                        │
+│  Space select · Tab details          │
+│   y Allow 3 actions   u One by one   │
+│   n Deny all   Esc Stop              │
+╰──────────────────────────────────────╯
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all
+=== 80x24
+my-agent  projeto
+────────────────────────────────────────────────────────────────────────────────
+
+
+       ╭────────────────────────────────────────────────────────────────╮
+       │  Run command                                           1 of 3  │
+       │                                                                │
+       │  ! The policy requires your confirmation for action 1          │
+       │  › [✓] $ Run git push                                          │
+       │    [✓] W Write a.go                                            │
+       │    [✓] R Read b.go                                             │
+       │                                                                │
+       │                                                                │
+       │    $ git push                                                  │
+       │                                                                │
+       │                                                                │
+       │  Space select · Tab details                                    │
+       │                                                                │
+       │   y Allow 3 actions   u One by one   n Deny all   Esc Stop     │
+┃      ╰────────────────────────────────────────────────────────────────╯
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all
+=== 110x30
+my-agent  projeto
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+                      ╭────────────────────────────────────────────────────────────────╮
+                      │  Run command                                           1 of 3  │
+                      │                                                                │
+                      │  ! The policy requires your confirmation for action 1          │
+                      │  › [✓] $ Run git push                                          │
+                      │    [✓] W Write a.go                                            │
+                      │    [✓] R Read b.go                                             │
+                      │                                                                │
+                      │                                                                │
+                      │    $ git push                                                  │
+                      │                                                                │
+                      │                                                                │
+                      │  Space select · Tab details                                    │
+                      │                                                                │
+                      │   y Allow 3 actions   u One by one   n Deny all   Esc Stop     │
+                      ╰────────────────────────────────────────────────────────────────╯
+
+
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all
+=== 160x50
+my-agent  projeto
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+  │  Run command                                                                                                                                     1 of 3  │
+  │                                                                                                                                                          │
+  │  ! The policy requires your confirmation for action 1                                                                                                    │
+  │                                                                                                                                                          │
+  │  › [✓] $ Run git push                               │                                                                                                    │
+  │    [✓] W Write a.go                                 │   $ git push                                                                                       │
+  │    [✓] R Read b.go                                  │                                                                                                    │
+  │                                                                                                                                                          │
+  │  Space select · Tab details                                                                                                                              │
+  │                                                                                                                                                          │
+  │   y Allow 3 actions   u One by one   n Deny all   Esc Stop                                                                                               │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all

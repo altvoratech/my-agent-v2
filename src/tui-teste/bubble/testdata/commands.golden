@@ -1,0 +1,120 @@
+=== 40x12
+my-agent  projeto
+────────────────────────────────────────
+
+
+╭──────────────────────────────────────╮
+│ › /new    start another conversation │
+│   /model  switch model               │
+╰──────────────────────────────────────╯
+┃ /
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all
+=== 80x24
+my-agent  projeto
+────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ › /new       start another conversation                                      │
+│   /model     switch model                                                    │
+│   /thinking  set the thinking level                                          │
+│   /compact   compact the context                                             │
+│   /test      run the Tester                                                  │
+│   /digest    save an HTML summary                                            │
+│   /tools     show or hide results (Ctrl+O)                                   │
+│   /revoke    revoke permissions of this conversation                         │
+│   /exit      close                                                           │
+╰──────────────────────────────────────────────────────────────────────────────╯
+┃
+┃ /
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all
+=== 110x30
+my-agent  projeto
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+
+
+
+╭────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ › /new       start another conversation                                                                    │
+│   /model     switch model                                                                                  │
+│   /thinking  set the thinking level                                                                        │
+│   /compact   compact the context                                                                           │
+│   /test      run the Tester                                                                                │
+│   /digest    save an HTML summary                                                                          │
+│   /tools     show or hide results (Ctrl+O)                                                                 │
+│   /revoke    revoke permissions of this conversation                                                       │
+│   /exit      close                                                                                         │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+┃
+┃ /
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all
+=== 160x50
+my-agent  projeto
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ › /new       start another conversation                                                                                                                      │
+│   /model     switch model                                                                                                                                    │
+│   /thinking  set the thinking level                                                                                                                          │
+│   /compact   compact the context                                                                                                                             │
+│   /test      run the Tester                                                                                                                                  │
+│   /digest    save an HTML summary                                                                                                                            │
+│   /tools     show or hide results (Ctrl+O)                                                                                                                   │
+│   /revoke    revoke permissions of this conversation                                                                                                         │
+│   /exit      close                                                                                                                                           │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+┃
+┃ /
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all

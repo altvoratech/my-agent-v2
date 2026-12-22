@@ -19,7 +19,8 @@ Sem Neon, sem Jina, sem chave da Anthropic. Se a tua contribuição é no guard 
 segurança, no chunker do RAG, no portão de delegação, na lógica da UI ou em
 qualquer função pura, esse é o ciclo inteiro de desenvolvimento.
 
-O diretório [`testes/`](testes/) documenta o que a suíte prova, o que já falhou
+O [TESTING.md](TESTING.md) mostra como rodar cada parte, inclusive o código em Go. O
+diretório [`testes/`](testes/) documenta o que a suíte prova, o que já falhou
 de verdade e o que ainda não tem cobertura — vale ler antes de escrever teste
 novo.
 
@@ -111,7 +112,8 @@ Nunca commite credencial. `.env`, `data/` e a configuração local já estão no
    e o porquê está em [`docs/adr/`](docs/adr/).
 2. Um PR resolve **uma** coisa. Refatoração e correção no mesmo diff dobram o
    custo da revisão.
-3. `npm test` e `npm run typecheck` verdes.
+3. `npm test` e `npm run typecheck` verdes. Mexeu em Go: também os comandos do
+   [TESTING.md](TESTING.md).
 4. Commits no padrão do repositório — [Conventional
    Commits](https://www.conventionalcommits.org/) em português:
 

@@ -1,5 +1,7 @@
 # Testes — my-agent-v2
 
+> Como rodar tudo, em todas as linguagens: [TESTING.md](../TESTING.md). Esta pasta é o registro histórico da suíte em TypeScript.
+
 Registro do que é testado, do que já falhou de verdade, e do que falta.
 Última atualização: **2026-12-22** (números e e2e; o restante é de 2026-07-25).
 
@@ -13,7 +15,7 @@ Registro do que é testado, do que já falhou de verdade, e do que falta.
 | Casos | **162**, todos passando |
 | Cobertura por chamada de modelo | **zero** — nenhum teste da suíte padrão chama LLM |
 | Verificação com modelo real | `npm run e2e:portao` (opt-in, gasta token; [primeira execução em 2026-07-25](o-que-falhou.md)) |
-| Código em Go | fora do `npm test`: `go test ./...` e as provas de [`src/my-agent-server`](../src/my-agent-server/README.md#rodar), e `go test ./...` em [`src/tui-teste`](../src/tui-teste/README.md) |
+| Código em Go | fora do `npm test`: ver [TESTING.md](../TESTING.md) |
 
 ## Documentos
 

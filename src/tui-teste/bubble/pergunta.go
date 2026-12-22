@@ -22,11 +22,7 @@ type quiz struct {
 	moved    time.Time // quando esta pergunta apareceu
 }
 
-// newQuiz começa do zero, menos quando o servidor só reenviou a mesma pergunta.
-func newQuiz(a *chat.Asking, old quiz) quiz {
-	if a == nil || a.ID == old.id {
-		return old
-	}
+func newQuiz(a *chat.Asking) quiz {
 	q := quiz{id: a.ID, answers: map[string]string{}, field: textinput.New()}
 	q.field.Prompt, q.field.Placeholder = "", "Your answer"
 	q.field.Focus() // o comando só faz o cursor piscar

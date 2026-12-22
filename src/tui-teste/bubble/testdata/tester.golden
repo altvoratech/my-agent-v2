@@ -1,0 +1,120 @@
+=== 40x12
+my-agent  projeto
+────────────────────────────────────────
+  + Tester · 2 commands
+
+  Tudo passou.
+
+  Um · 1m 5s
+
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all
+=== 80x24
+my-agent  projeto
+────────────────────────────────────────────────────────────────────────────────
+  · Tester
+
+  + Tester · 2 commands
+
+  Tudo passou.
+
+  Um · 1m 5s
+
+
+
+
+
+
+
+
+
+
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all                          $0.0123 · subscription
+=== 110x30
+my-agent  projeto
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  · Tester
+
+  + Tester · 2 commands
+
+  Tudo passou.
+
+  Um · 1m 5s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all                                                        $0.0123 · subscription
+=== 160x50
+my-agent  projeto
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  · Tester
+
+  + Tester · 2 commands
+
+  Tudo passou.
+
+  Um · 1m 5s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all                                                                                                          $0.0123 · subscription

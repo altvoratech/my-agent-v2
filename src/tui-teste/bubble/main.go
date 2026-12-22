@@ -89,8 +89,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.panels = nil
 			m.panelBytes = 0
 		}
-		if m.state.Asking != nil && m.quiz.id != m.state.Asking.ID {
-			m.quiz = newQuiz(m.state.Asking, m.quiz)
+		if m.state.Asking != nil && m.quiz.id != m.state.Asking.ID { // reenviada, continua de onde estava
+			m.quiz = newQuiz(m.state.Asking)
 			m.state.Picking = false
 			m.filter.Reset()
 		}
@@ -335,12 +335,29 @@ func (m *model) menu() []chat.Item {
 	if m.state.Picking {
 		return m.chat.Menu(&m.state, m.query(), max(3, min(14, m.height-12)))
 	}
-	return m.chat.Menu(&m.state, m.query(), 8)
+	return m.chat.Menu(&m.state, m.query(), max(1, m.spare()-2)) // 2: a borda do menu
+}
+
+// spare são as linhas, no máximo 12, que sobram para o menu ou para um rascunho comprido depois
+// do que está sempre à vista: cabeçalho, uma linha de conversa, plano, permissões, campo e rodapé.
+func (m *model) spare() int {
+	used := 8
+	if m.height >= roomy {
+		used++
+	}
+	if plan := m.tasks(); plan != "" {
+		used += lipgloss.Height(plan)
+	}
+	return max(1, min(12, m.height-used))
 }
 
 func (m *model) layout() {
 	if m.width == 0 {
 		return
+	}
+	if size := max(1, min(8, m.spare())); size != m.input.MaxHeight {
+		m.input.MaxHeight = size
+		m.input.SetWidth(max(1, m.width-3)) // refaz a altura do campo
 	}
 	bottom := m.view.AtBottom()
 	m.view.SetWidth(m.width)
@@ -496,7 +513,7 @@ func (m *model) footer() string {
 	}
 	box := user.Background(field).BorderBackground(field).Padding(0, 1).Width(m.width)
 	inside := m.input.View() + "\n\n" + xansi.Truncate(info, m.width-3, "…")
-	if m.height >= 20 {
+	if m.height >= roomy {
 		inside = "\n" + inside
 	}
 	status := dim.Render("/ commands · Ctrl+O expand all")
@@ -516,7 +533,7 @@ func (m *model) footer() string {
 	if lipgloss.Width(status)+lipgloss.Width(right)+3 > m.width { // o aviso importa mais que o custo
 		right = ""
 	}
-	gap := max(1, m.width-2-lipgloss.Width(status)-lipgloss.Width(right))
+	gap := max(0, m.width-2-lipgloss.Width(status)-lipgloss.Width(right))
 	if allowed := m.state.Permissions(); len(allowed) > 0 {
 		parts = append(parts, accent.Render(xansi.Truncate("  /revoke · allowed: "+strings.Join(allowed, ", "), m.width, "…")))
 	}
@@ -530,6 +547,11 @@ func (m *model) picker() overlay {
 	w := window{Title: map[string]string{"": "Models", "thinking": "Thinking"}[m.state.Picker], Meta: m.chat.Position(&m.state, m.query()),
 		Head: []string{dim.Render("Filter: ") + m.filter.View()}, Keys: []key{{ID: "enter", Key: "Enter", Label: "Select"}, {ID: "esc", Key: "Esc", Label: "Close"}}, Hint: "↑↓ or click"}
 	inner := windowWidth(m.width, pickerLimit, pickerLimit) - frame
+	if m.state.Picker == "thinking" {
+		filter := m.filter
+		filter.Placeholder = "level"
+		w.Head[0] = dim.Render("Filter: ") + filter.View()
+	}
 	at := 0
 	for _, it := range m.menu() {
 		if it.Header != "" {

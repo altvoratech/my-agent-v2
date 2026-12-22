@@ -1,0 +1,120 @@
+=== 40x12
+my-agent  projeto
+────────────────────────────────────────
+╭──────────────────────────────────────╮
+│  Run command                         │
+│    $ npm test                        │
+│  Timeout  5s                         │
+│                                      │
+│   y Allow   a Always allow…          │
+│   n Deny   Esc Stop                  │
+╰──────────────────────────────────────╯
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all
+=== 80x24
+my-agent  projeto
+────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+             ╭───────────────────────────────────────────────────╮
+             │  Run command                                      │
+             │                                                   │
+             │                                                   │
+             │    $ npm test                                     │
+             │                                                   │
+             │                                                   │
+             │  Timeout  5s                                      │
+             │                                                   │
+             │   y Allow   a Always allow…   n Deny   Esc Stop   │
+             ╰───────────────────────────────────────────────────╯
+
+
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all
+=== 110x30
+my-agent  projeto
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+                            ╭───────────────────────────────────────────────────╮
+                            │  Run command                                      │
+                            │                                                   │
+                            │                                                   │
+                            │    $ npm test                                     │
+                            │                                                   │
+                            │                                                   │
+                            │  Timeout  5s                                      │
+                            │                                                   │
+                            │   y Allow   a Always allow…   n Deny   Esc Stop   │
+                            ╰───────────────────────────────────────────────────╯
+
+
+
+
+
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all
+=== 160x50
+my-agent  projeto
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                     ╭───────────────────────────────────────────────────╮
+                                                     │  Run command                                      │
+                                                     │                                                   │
+                                                     │                                                   │
+                                                     │    $ npm test                                     │
+                                                     │                                                   │
+                                                     │                                                   │
+                                                     │  Timeout  5s                                      │
+                                                     │                                                   │
+                                                     │   y Allow   a Always allow…   n Deny   Esc Stop   │
+                                                     ╰───────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all

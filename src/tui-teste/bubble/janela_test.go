@@ -155,3 +155,27 @@ func TestPickerClick(t *testing.T) {
 		t.Error("clicar fora deve fechar")
 	}
 }
+
+func FuzzWindow(f *testing.F) {
+	f.Add("título", "um\ndois", "meta", 80, 24, 0)
+	f.Add("\x1b[2J", strings.Repeat("界\n", 90), "1 of 3", 32, 12, 500)
+	f.Fuzz(func(t *testing.T, title, body, meta string, w, h, offset int) {
+		w, h = 32+max(w, -w-1)%170, 12+max(h, -h-1)%50
+		win := window{Title: title, Meta: meta, Body: strings.Split(plainLines(body), "\n"), Offset: offset, Hint: "x", Keys: []key{{ID: "y", Key: "y", Label: "Allow"}, {ID: "esc", Key: "Esc", Label: "Stop"}}}
+		text, zones := win.render(w, h)
+		if lipgloss.Width(text) > w || lipgloss.Height(text) > h || len(zones) != 2 {
+			t.Fatalf("%dx%d em %dx%d", lipgloss.Width(text), lipgloss.Height(text), w, h)
+		}
+		if s := ansi.Strip(text); !strings.Contains(s, "y Allow") || !strings.Contains(s, "Esc Stop") {
+			t.Fatal(s)
+		}
+	})
+}
+
+func plainLines(s string) string {
+	lines := strings.Split(s, "\n")
+	for i := range lines {
+		lines[i] = plain(lines[i])
+	}
+	return strings.Join(lines, "\n")
+}

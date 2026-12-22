@@ -354,6 +354,8 @@ livre de `web/`. O que exige modelo real vive num script opt-in, fora do `npm te
 O servidor em Go tem os próprios testes (`go test ./...`) e três provas com modelo falso, descritas no
 [README dele](src/my-agent-server/README.md#rodar). Ficam fora do `npm test`.
 
+Como rodar cada parte, inclusive em Go: [TESTING.md](TESTING.md).
+
 O diretório [`testes/`](testes/) documenta o estado real da verificação — não só o que passa:
 
 | Documento | O que responde |

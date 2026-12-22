@@ -1,0 +1,120 @@
+=== 40x12
+my-agent  projeto
+╭──────────────────────────────────────╮
+│  Models                         1/2  │
+│  Filter: name or provider            │
+│  a                                   │
+│  ›● Um                    um · 200k  │
+│  b · billed per token                │
+│     Dois                  dois · 8k  │
+│  ↑↓ or click                         │
+│   Enter Select   Esc Close           │
+╰──────────────────────────────────────╯
+  / commands · Ctrl+O expand all
+=== 80x24
+my-agent  projeto
+────────────────────────────────────────────────────────────────────────────────
+
+
+
+        ╭──────────────────────────────────────────────────────────────╮
+        │  Models                                                 1/2  │
+        │                                                              │
+        │  Filter: name or provider                                    │
+        │                                                              │
+        │  a                                                           │
+        │  ›● Um                                            um · 200k  │
+        │  b · billed per token                                        │
+        │     Dois                                          dois · 8k  │
+        │                                                              │
+        │  ↑↓ or click                                                 │
+        │                                                              │
+        │   Enter Select   Esc Close                                   │
+        ╰──────────────────────────────────────────────────────────────╯
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all
+=== 110x30
+my-agent  projeto
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+                       ╭──────────────────────────────────────────────────────────────╮
+                       │  Models                                                 1/2  │
+                       │                                                              │
+                       │  Filter: name or provider                                    │
+                       │                                                              │
+                       │  a                                                           │
+                       │  ›● Um                                            um · 200k  │
+                       │  b · billed per token                                        │
+                       │     Dois                                          dois · 8k  │
+                       │                                                              │
+                       │  ↑↓ or click                                                 │
+                       │                                                              │
+                       │   Enter Select   Esc Close                                   │
+                       ╰──────────────────────────────────────────────────────────────╯
+
+
+
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all
+=== 160x50
+my-agent  projeto
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                ╭──────────────────────────────────────────────────────────────╮
+                                                │  Models                                                 1/2  │
+                                                │                                                              │
+                                                │  Filter: name or provider                                    │
+                                                │                                                              │
+                                                │  a                                                           │
+                                                │  ›● Um                                            um · 200k  │
+                                                │  b · billed per token                                        │
+                                                │     Dois                                          dois · 8k  │
+                                                │                                                              │
+                                                │  ↑↓ or click                                                 │
+                                                │                                                              │
+                                                │   Enter Select   Esc Close                                   │
+                                                ╰──────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+
+
+
+
+
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all

@@ -1,0 +1,120 @@
+=== 40x12
+my-agent  projeto
+────────────────────────────────────────
+   3 }
+
+
+  • corrigir o valor
+  • rodar de novo
+
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all
+=== 80x24
+my-agent  projeto
+────────────────────────────────────────────────────────────────────────────────
+
+        error
+        Bloqueado
+
+
+  Falhou um teste:
+
+
+    go
+   1 if x != 1 {
+   2     t.Fatal(x)
+   3 }
+
+
+  • corrigir o valor
+  • rodar de novo
+
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all
+=== 110x30
+my-agent  projeto
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+        error
+        exit status 1
+
+    ✗ $ rm -rf / · blocked
+
+        $ rm -rf /
+
+        error
+        Bloqueado
+
+
+  Falhou um teste:
+
+
+    go
+   1 if x != 1 {
+   2     t.Fatal(x)
+   3 }
+
+
+  • corrigir o valor
+  • rodar de novo
+
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all
+=== 160x50
+my-agent  projeto
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+┃
+┃ Rode os testes
+┃
+
+  − 1 thought · 1 read · 2 commands · 1 failed · 1 blocked
+    − thought
+      Vou procurar o comando.
+    − Read /p/go.mod
+
+        modula-2
+        module x
+
+    ✗ $ go test ./... · 3.2s · failed
+
+        $ go test ./...
+
+        output
+        FAIL x
+
+        error
+        exit status 1
+
+    ✗ $ rm -rf / · blocked
+
+        $ rm -rf /
+
+        error
+        Bloqueado
+
+
+  Falhou um teste:
+
+
+    go
+   1 if x != 1 {
+   2     t.Fatal(x)
+   3 }
+
+
+  • corrigir o valor
+  • rodar de novo
+
+
+┃
+┃ Message · Ctrl+J for a new line
+┃
+┃ Um a · Thinking: High
+  / commands · Ctrl+O expand all

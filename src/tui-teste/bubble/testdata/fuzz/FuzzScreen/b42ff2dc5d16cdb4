@@ -1,0 +1,4 @@
+go test fuzz v1
+string("{\"type\":\"assistant_start\",\"id\":\"a\"}\n{\"type\":\"assisVant_delt \",\"id\":\"a\",\"text\":\"| a |\\n|---|\\n| [x](p/ht/c:y) |\"}")
+int(-1)
+int(-101)
