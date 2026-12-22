@@ -2,6 +2,7 @@ import { createSignal, createMemo, For, Show } from "solid-js"
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid"
 import { RGBA, type InputRenderable } from "@opentui/core"
 import { COLOR } from "../theme"
+import { fuzzyFilter } from "../fuzzy"
 
 const OVERLAY = RGBA.fromValues(0, 0, 0, 0.6)
 
@@ -15,8 +16,8 @@ export type SelectOption = {
 
 /**
  * Lista de seleção fuzzy reutilizável (modelo, effort, tema, comandos).
- * Versão enxuta do DialogSelect do OpenCode: overlay absoluto, filtro por
- * substring, navegação ↑↓, grupos, marca do item atual. Teclado próprio
+ * Versão enxuta do DialogSelect do OpenCode: overlay absoluto, busca
+ * aproximada, navegação ↑↓, grupos, marca do item atual. Teclado próprio
  * (sem o addon @opentui/keymap).
  */
 export function DialogSelect(props: {
@@ -31,13 +32,12 @@ export function DialogSelect(props: {
   const [idx, setIdx] = createSignal(0)
   let input: InputRenderable | undefined
 
-  // filtro por substring case-insensitive sobre label+hint+group
+  // busca aproximada sobre label+hint+group: "g62s" acha "GPT-6.2 Sol"
   const filtered = createMemo(() => {
-    const q = query().toLowerCase().trim()
-    if (!q) return props.options
-    return props.options.filter((o) =>
-      `${o.label} ${o.hint ?? ""} ${o.group ?? ""}`.toLowerCase().includes(q),
-    )
+    const found = fuzzyFilter(props.options, query(), (o) => `${o.label} ${o.hint ?? ""} ${o.group ?? ""}`)
+    // A ordem é a da tela: o melhor grupo primeiro, com os itens dele juntos.
+    const order = [...new Set(found.map((o) => o.group))]
+    return order.flatMap((g) => found.filter((o) => o.group === g))
   })
 
   // Lista maior que a tela: mostra só uma janela, que acompanha o item marcado.

@@ -1,13 +1,26 @@
-import { createSignal, createEffect, onCleanup, For, Show } from "solid-js"
+import { createSignal, createEffect, createMemo, onCleanup, For, Show } from "solid-js"
 import { describeTool, duration } from "../toolLine"
 import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/solid"
-import type { ScrollBoxRenderable, InputRenderable } from "@opentui/core"
+import { decodePasteBytes, stripAnsiSequences } from "@opentui/core"
+import type { InputRenderable, KeyBinding, PasteEvent, ScrollBoxRenderable, TextareaRenderable } from "@opentui/core"
+import { mention, mentionAt, Pastes, pickFiles } from "../composer"
+import { fuzzyFilter } from "../fuzzy"
 import { createWsClient } from "../createWsClient"
 import type { UIMessage, Todo } from "../createWsClient"
 import { COLOR, syntaxStyle, THEMES, setTheme, themeName } from "../theme"
 import { DialogSelect, type SelectOption } from "../components/DialogSelect"
-import { EFFORTS, models, loadModels, validModel, modelLabel, effortLabel } from "../data"
+import { EFFORTS, models, loadModels, loadFiles, validModel, modelLabel, effortLabel } from "../data"
 import { getConfig, updateConfig } from "../config"
+
+// Enter envia. Shift+Enter depende do terminal; Alt+Enter e Ctrl+J funcionam em todos.
+const COMPOSER_KEYS: KeyBinding[] = [
+  { name: "return", action: "submit" },
+  { name: "kpenter", action: "submit" },
+  { name: "return", shift: true, action: "newline" },
+  { name: "return", meta: true, action: "newline" },
+  { name: "linefeed", action: "newline" },
+  { name: "j", ctrl: true, action: "newline" },
+]
 
 type DialogKind = null | "model" | "effort" | "theme" | "commands"
 
@@ -555,7 +568,13 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
   } = createWsClient(props.chatId)
 
   let scroll: ScrollBoxRenderable
-  let input: InputRenderable | undefined
+  let input: TextareaRenderable | undefined
+  const pastes = new Pastes()
+  const setField = (text: string) => {
+    if (!input) return
+    input.setText(text)
+    input.gotoBufferEnd()
+  }
   const [inputFocused, setInputFocused] = createSignal(true)
 
   // Modelo/effort do chat (enviados em cada mensagem; backend recria a sessão ao trocar).
@@ -610,18 +629,21 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
   // Mensagem que não chegou ao servidor: volta para o input, antes do que já foi digitado.
   createEffect(() => {
     if (!store.draft || !input) return
-    const text = [takeDraft(), input.value].filter(Boolean).join(" ")
-    input.value = text
+    const text = [takeDraft(), input.plainText].filter(Boolean).join(" ")
+    setField(text)
     setInputText(text)
     showToast("A mensagem não chegou ao servidor e voltou para o campo", "error")
   })
 
   const recall = (dir: -1 | 1) => {
-    if (!input || !sent.length) return
-    if (histIdx === -1 && input.value.trim()) return
-    if (histIdx === -1) histIdx = sent.length
+    if (!input || !sent.length) return false
+    // Texto próprio ou editado: ↑/↓ andam pelas linhas dele.
+    const text = input.plainText
+    if (!text.trim()) histIdx = sent.length
+    else if (text !== sent[histIdx]) return false
     histIdx = Math.max(0, Math.min(sent.length, histIdx + dir))
-    input.value = histIdx >= sent.length ? "" : sent[histIdx]
+    setField(sent[histIdx] ?? "")
+    return true
   }
 
   // Registry de comandos do palette (Ctrl+P).
@@ -702,26 +724,60 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
   // Largura fixa da coluna de labels p/ alinhar os hints (não pula ao filtrar).
   const SLASH_LABEL_W = Math.max(...SLASH.map((c) => c.label.length)) + 1
   const [inputText, setInputText] = createSignal("")
-  const [slashIdx, setSlashIdx] = createSignal(0)
-  const slashMode = () => inputText().startsWith("/")
-  const slashItems = (): SelectOption[] => {
-    const q = inputText().slice(1).toLowerCase()
-    return SLASH.filter((c) => c.value.toLowerCase().startsWith(q))
+  const [before, setBefore] = createSignal("") // o que vem antes do cursor
+  const typed = () => {
+    if (!input) return
+    if (input.plainText !== inputText()) setSlashIdx(0)
+    setInputText(input.plainText)
+    setBefore(input.getTextRange(0, input.cursorOffset))
+    setLines(input.virtualLineCount)
   }
+  const [slashIdx, setSlashIdx] = createSignal(0)
+  // Um caminho ("/home/...") ou "/algo com texto" é mensagem, não comando.
+  const slashMode = () => /^\/[^\s/]*[ \t]*$/.test(inputText())
+  const slashItems = (): SelectOption[] => {
+    return fuzzyFilter(SLASH, inputText().slice(1), (c) => c.value)
+  }
+
+  // ── "@" abre a lista de arquivos do projeto, no mesmo menu do "/" ──
+  const [files, setFiles] = createSignal<string[]>([])
+  const [dismissed, setDismissed] = createSignal(false) // Esc fecha até o próximo "@"
+  const token = () => (slashMode() ? null : mentionAt(before()))
+  const mentioning = createMemo(() => token() !== null)
+  createEffect(() => {
+    if (!mentioning()) return void setDismissed(false)
+    loadFiles(props.cwd).then(setFiles).catch((e) => showToast((e as Error).message, "error"))
+  })
+  const fileItems = createMemo((): SelectOption[] => {
+    const q = token()
+    return q === null || dismissed() ? [] : pickFiles(files(), q).map((f) => ({ value: f, label: f }))
+  })
+  const complete = () => {
+    const file = fileItems()[slashIdx()]?.value
+    if (!file || !input) return
+    for (const _ of `@${token()}`) input.deleteCharBackward()
+    input.insertText(mention(file))
+    typed()
+  }
+
+  const menuItems = () => (slashMode() ? slashItems() : fileItems())
+  // O campo cresce com o texto, até um terço da janela; depois rola por dentro.
+  const inputMax = () => Math.max(1, Math.min(8, Math.floor(dims().height / 3) - 2))
+  const [lines, setLines] = createSignal(1) // já contando a linha que quebra sozinha
+  const inputRows = () => Math.min(inputMax(), lines())
   // Janela baixa: mostra só as linhas que cabem, acompanhando o item marcado.
-  const slashRows = () => Math.max(1, dims().height - 11)
+  const slashRows = () => Math.min(slashMode() ? 99 : 8, Math.max(1, dims().height - 11 - (inputRows() - 1)))
   const slashFrom = () =>
-    Math.max(0, Math.min(slashIdx() - Math.floor(slashRows() / 2), slashItems().length - slashRows()))
-  const slashOpen = () => slashMode() && slashItems().length > 0 && !dialog()
+    Math.max(0, Math.min(slashIdx() - Math.floor(slashRows() / 2), menuItems().length - slashRows()))
+  const slashOpen = () => menuItems().length > 0 && !dialog() && !store.pendingApproval && !store.pendingQuestion
 
   // executa o slash selecionado (ou o exato digitado) e limpa o input
   const runSlash = () => {
     const items = slashItems()
     const pick = items[slashIdx()] ?? items[0]
     if (!pick) return false
-    if (input) input.value = ""
-    setInputText("")
-    setSlashIdx(0)
+    setField("")
+    typed()
     runCommand(pick.value)
     return true
   }
@@ -733,6 +789,7 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
     // Só o Ctrl+C passa pelo card: uma pergunta não expira, e parar é a saída.
     const card = store.pendingApproval || store.pendingQuestion
     if (dialog() || (card && !(k.ctrl && k.name === "c"))) return
+    typed() // o aviso de mudança do campo chega atrasado; a tecla decide com o texto de agora
 
     if (k.ctrl && k.name === "c") {
       // Se o servidor não confirmar a parada, um segundo Ctrl+C ainda consegue sair.
@@ -745,10 +802,9 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
     if (k.name === "escape") {
       // Slash aberto: ESC fecha o menu (limpa o input) em vez de voltar à lista.
       if (slashOpen()) {
-        if (input) input.value = ""
-        setInputText("")
-        setSlashIdx(0)
-        return
+        if (!slashMode()) return setDismissed(true)
+        setField("")
+        return typed()
       }
       props.onBack()
       return
@@ -761,16 +817,17 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
     if (k.ctrl && k.name === "r") return setShowThinking((v) => !v)
     // Slash autocomplete aberto: ↑↓ navegam o popup, Tab completa o nome.
     if (slashOpen()) {
+      const plain = !k.shift && !k.meta && !k.ctrl
+      const enter = plain && (k.name === "return" || k.name === "kpenter")
+      if (k.name === "up" || k.name === "down" || k.name === "tab" || (enter && !slashMode())) k.preventDefault()
       if (k.name === "up") return setSlashIdx((i) => Math.max(0, i - 1))
       if (k.name === "down")
-        return setSlashIdx((i) => Math.min(slashItems().length - 1, i + 1))
+        return setSlashIdx((i) => Math.min(menuItems().length - 1, i + 1))
+      if (!slashMode() && (k.name === "tab" || enter)) return complete()
       if (k.name === "tab") {
         const pick = slashItems()[slashIdx()]
-        if (pick && input) {
-          input.value = pick.label
-          setInputText(pick.label)
-        }
-        return
+        if (pick) setField(pick.label)
+        return typed()
       }
       // Enter cai no onSubmit do input (runSlash); demais teclas seguem a digitação.
     }
@@ -778,27 +835,40 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
     if (k.name === "pageup") scroll?.scrollBy(-Math.floor(scroll.height / 2))
     if (k.name === "pagedown") scroll?.scrollBy(Math.floor(scroll.height / 2))
     // Histórico de input (só quando o input tem foco e sem slash)
-    if (input?.focused && !slashMode()) {
-      if (k.name === "up") recall(-1)
-      if (k.name === "down") recall(1)
+    if (input?.focused && !slashOpen()) {
+      if (k.name === "up" && recall(-1)) k.preventDefault()
+      if (k.name === "down" && recall(1)) k.preventDefault()
     }
   })
 
-  const submit = (v: string) => {
+  // Quebras de linha sobrevivem à colagem; texto grande vira um marcador (ver composer.ts).
+  const paste = (e: PasteEvent) => {
+    e.preventDefault()
+    if (!input) return
+    const { insert, marker } = pastes.add(stripAnsiSequences(decodePasteBytes(e.bytes)))
+    const start = input.cursorOffset
+    input.insertText(insert)
+    // virtual: o cursor pula o marcador, e apagar leva ele inteiro
+    if (marker) input.extmarks.create({ start, end: start + insert.length, virtual: true })
+    typed()
+  }
+
+  const submit = () => {
+    typed()
+    const v = inputText()
     // "/comando" → executa em vez de enviar como mensagem
-    if (v.trim().startsWith("/")) {
-      if (runSlash()) return
-    }
+    if (slashMode() && runSlash()) return
     const text = v.trim()
     if (!text || store.status !== "idle") return
     if (!model()) {
       setDialog("model")
       return // o texto continua no input
     }
-    if (!sendMessage(text, { model: model(), effort: effort(), cwd: props.cwd })) return
+    if (!sendMessage(pastes.expand(text), { model: model(), effort: effort(), cwd: props.cwd })) return
     sent.push(text)
     histIdx = -1
-    if (input) input.value = ""
+    setField("")
+    typed()
   }
 
   // Opções dos dialogs (com ● no item atual)
@@ -898,9 +968,9 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
       <Show when={slashOpen()}>
         <box flexDirection="column" flexShrink={0} paddingX={1} border={["left"]} borderColor={COLOR.accent}>
           <box paddingX={1}>
-            <text fg={COLOR.dim}>{slashItems().length > slashRows() ? `${slashIdx() + 1}/${slashItems().length}` : "comandos"} · ↑↓ navega · enter executa · esc fecha</text>
+            <text fg={COLOR.dim}>{menuItems().length > slashRows() ? `${slashIdx() + 1}/${menuItems().length}` : slashMode() ? "comandos" : "arquivos"} · ↑↓ navega · enter {slashMode() ? "executa" : "escolhe"} · esc fecha</text>
           </box>
-          <For each={slashItems().slice(slashFrom(), slashFrom() + slashRows())}>
+          <For each={menuItems().slice(slashFrom(), slashFrom() + slashRows())}>
             {(c, i) => (
               <box
                 flexDirection="row"
@@ -924,23 +994,26 @@ export function ChatScreen(props: { chatId: string; cwd: string; onBack: () => v
       </Show>
 
       {/* Input bar */}
-      <box flexDirection="row" flexShrink={0} gap={1} paddingX={1} border={["top"]} borderColor={COLOR.border} height={2}>
+      <box flexDirection="row" flexShrink={0} gap={1} paddingX={1} border={["top"]} borderColor={COLOR.border}>
         <text fg={slashMode() ? COLOR.accent : store.status !== "idle" ? COLOR.accent : COLOR.muted} height={1}>
           {slashMode() ? "/" : ">"}
         </text>
-        <input
-          ref={(r: InputRenderable) => (input = r)}
+        <textarea
+          ref={(r: TextareaRenderable) => (input = r)}
           flexGrow={1}
-          onInput={(v: string) => {
-            setInputText(v)
-            setSlashIdx(0)
-          }}
+          minHeight={1}
+          maxHeight={inputMax()}
+          wrapMode="word"
+          keyBindings={COMPOSER_KEYS}
+          onContentChange={typed}
+          onCursorChange={typed}
+          onPaste={paste}
           onSubmit={submit}
           focused={inputFocused()}
           placeholder={
             store.status !== "idle"
               ? "aguardando... (Ctrl+C para parar)"
-              : "mensagem... · / comandos · Ctrl+P palette"
+              : "mensagem... · / comandos · @ arquivos · Ctrl+P palette"
           }
         />
       </box>

@@ -51,3 +51,11 @@ export function modelLabel(id: string): string {
 export function effortLabel(id: string): string {
   return EFFORTS.find((e) => e.value === id)?.label ?? id
 }
+
+// Arquivos do projeto para o "@". `all` pede também os novos; o Express ignora e
+// devolve só os que o git já conhece.
+export async function loadFiles(cwd: string, base = "http://localhost:3001"): Promise<string[]> {
+  const res = await fetch(`${base}/api/files?all=1&cwd=${encodeURIComponent(cwd)}`)
+  if (!res.ok) throw new Error("Não consegui listar os arquivos")
+  return (await res.json()).files ?? []
+}
