@@ -9,7 +9,8 @@ motor instalado, o servidor passa a ser Go, e o Express só sai quando o servido
 |---|---|---|
 | Conversas, projeto, git, modelos, `/ws`, `/digest`, `/test` | `src/my-agent-server` | ✅ pronto, com provas |
 | `read`, `write`, `bash`, perguntas e plano de tarefas | `src/my-agent-server/motor` | ✅ pronto |
-| Aprovação da leva inteira | servidor Go e protótipo em Go | ✅ pronto; a TUI atual e a web ainda perguntam uma por uma |
+| Aprovação em lote | servidor Go e protótipo em Go | ✅ Bubble Tea permite seleção parcial e revogação das permissões da conversa; a TUI atual e a web ainda perguntam uma por uma |
+| Plano e comandos do Tester | `src/tui-teste/bubble` | ✅ painel atualizado por `TodoWrite` e comandos expansíveis; persistência do plano após reinício pendente na fase 3d |
 | TUI atual (OpenTUI) no servidor Go | `tui/` | ✅ funciona; sozinha, ainda liga o Express |
 | TUI em Go (Bubble Tea) | `src/tui-teste` | 🟡 protótipo escolhido; [o que falta](../src/tui-teste/README.md#falta) |
 | Web no servidor Go | `web/client` | ⬜ não testada; o servidor recusa a origem do Vite |

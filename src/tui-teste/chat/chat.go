@@ -19,6 +19,7 @@ import (
 )
 
 type Tool struct {
+	Preview, Lang              string
 	Name, Error, Output        string
 	Verb, Target, Meta         string // nome curto: Ler · README.md · linhas 1 a 80
 	Running, OK, Open, Stopped bool   // Stopped: parada pela pessoa, não é falha
@@ -30,7 +31,10 @@ type Message struct {
 	ID, Role, Text string
 	Live           bool
 	Tool           *Tool
+	Plan           []Task
 }
+
+type Task struct{ Content, Status string }
 
 // Lost aparece no rodapé enquanto não há conexão.
 const Lost = "sem conexão, tentando de novo"
@@ -43,27 +47,28 @@ type Event func(*State)
 const deadline = 5 * time.Second
 
 type State struct {
-	Messages []Message
-	Busy     bool
-	Approval *Approval
-	Tools    bool   // mostrar o resultado das ferramentas
-	Picking  bool   // com o seletor aberto
-	Picker   string // o que ele escolhe: "" é o modelo; "effort", o raciocínio
-	Started  time.Time
-	Held     time.Time // quando uma mensagem ficou no campo por causa da resposta em curso
-	Offline  bool      // a conexão caiu e está sendo refeita
-	Draft    string    // texto que volta ao campo porque não foi enviado
-	at       int
-	atText   string
-	Cost     string
-	saying   string // mensagem enviada que o servidor ainda não confirmou
-	had      int    // quantas iguais a ela já havia
-	stopping bool
-	open     map[string]bool    // grupos e raciocínios que a pessoa abriu ou fechou
-	given    map[string]verdict // respostas dadas para o resto da leva
-	single   map[string]bool    // o que a pessoa quer responder uma por uma
-	always   map[string]bool    // ferramentas liberadas nesta conversa
-	waiting  bool               // /new ou /digest em andamento
+	Messages        []Message
+	Busy            bool
+	Approval        *Approval
+	Tools           bool   // mostrar o resultado das ferramentas
+	Picking         bool   // com o seletor aberto
+	Picker          string // o que ele escolhe: "" é o modelo; "effort", o raciocínio
+	Started         time.Time
+	Held            time.Time // quando uma mensagem ficou no campo por causa da resposta em curso
+	Offline         bool      // a conexão caiu e está sendo refeita
+	Draft           string    // texto que volta ao campo porque não foi enviado
+	at              int
+	atText          string
+	Cost            string
+	saying          string // mensagem enviada que o servidor ainda não confirmou
+	had             int    // quantas iguais a ela já havia
+	stopping        bool
+	open            map[string]bool    // grupos e raciocínios que a pessoa abriu ou fechou
+	given           map[string]verdict // respostas dadas para o resto da leva
+	single          map[string]bool    // o que a pessoa quer responder uma por uma
+	always          map[string]bool    // ferramentas liberadas nesta conversa
+	permissionEpoch uint64
+	waiting         bool // /new ou /digest em andamento
 }
 
 type Client struct {
@@ -257,6 +262,10 @@ func (c *Client) Apply(s *State, raw []byte) {
 	case "history": // chega ao abrir e a cada reconexão: vale o que o servidor tem
 		s.Messages, s.Busy, s.Offline, s.Approval = nil, e.Busy, false, nil
 		for _, m := range e.Messages {
+			if t, ok := e.Tools[m.ID]; ok && t.Name == "TodoWrite" {
+				s.plan(t.Input)
+				continue
+			}
 			x := Message{ID: m.ID, Role: m.Role, Text: m.Content}
 			if m.Role == "tester" {
 				s.note("Tester")
@@ -289,14 +298,27 @@ func (c *Client) Apply(s *State, raw []byte) {
 		s.note("Tester")
 		s.Messages = append(s.Messages, Message{ID: e.ID, Role: "assistant", Live: true})
 	case "tester_tool": // o relatório é a última mensagem; o comando entra antes dele
-		last := s.Messages[len(s.Messages)-1]
-		s.Messages = append(s.Messages[:len(s.Messages)-1], Message{Role: "notice", Text: "$ " + e.Command}, last)
+		at := len(s.Messages)
+		for i := at - 1; i >= 0; i-- {
+			if s.Messages[i].ID == e.ID && s.Messages[i].Role == "assistant" {
+				at = i
+				break
+			}
+		}
+		msg := Message{Role: "tester_command", ID: fmt.Sprintf("tester:%s:%d", e.ID, at), Text: Visible(e.Command)}
+		s.Messages = append(s.Messages, Message{})
+		copy(s.Messages[at+1:], s.Messages[at:])
+		s.Messages[at] = msg
 	case "assistant_delta", "thinking_delta", "tester_delta", "assistant_end", "thinking_end", "tester_end":
 		if m := s.find(e.ID); m != nil {
 			m.Text += e.Text
 			m.Live = step == "delta"
 		}
 	case "tool_use":
+		if e.ToolName == "TodoWrite" {
+			s.plan(e.ToolInput)
+			return
+		}
 		t := c.tool(e.ToolName, e.ToolInput)
 		t.Open = s.Tools
 		s.Messages = append(s.Messages, Message{ID: e.ToolID, Role: "tool", Tool: t})
@@ -330,6 +352,38 @@ func (c *Client) Apply(s *State, raw []byte) {
 	}
 }
 
+// O servidor envia um retrato do plano, não uma ferramenta aguardando resultado.
+func (s *State) plan(input map[string]any) {
+	rows, _ := input["todos"].([]any)
+	var tasks []Task
+	for _, row := range rows {
+		item, _ := row.(map[string]any)
+		text, _ := item["content"].(string)
+		status, _ := item["status"].(string)
+		if text != "" {
+			tasks = append(tasks, Task{Visible(text), status})
+		}
+	}
+	for i, m := range s.Messages {
+		if m.Role == "plan" {
+			s.Messages = append(s.Messages[:i], s.Messages[i+1:]...)
+			break
+		}
+	}
+	if len(tasks) > 0 {
+		at := len(s.Messages)
+		if at > 0 && s.Messages[at-1].Live && s.Messages[at-1].Role == "assistant" {
+			at--
+			for at > 0 && s.Messages[at-1].Role == "tester_command" {
+				at--
+			}
+		}
+		s.Messages = append(s.Messages, Message{})
+		copy(s.Messages[at+1:], s.Messages[at:])
+		s.Messages[at] = Message{Role: "plan", Plan: tasks}
+	}
+}
+
 // giveBack devolve ao campo a mensagem que o servidor não recebeu.
 func (s *State) giveBack() {
 	if s.saying != "" {
@@ -358,9 +412,9 @@ func (s *State) find(id string) *Message {
 
 // Detail é a saída ou o erro, mostrados ao abrir a ferramenta.
 func (t *Tool) Detail() string {
-	out := strings.TrimSpace(t.Output)
+	out := t.Output
 	if out == "" {
-		out = strings.TrimSpace(t.Error)
+		out = t.Error
 	}
 	if t.Stopped {
 		out = "parada por você"
@@ -370,7 +424,7 @@ func (t *Tool) Detail() string {
 	} else if out == "" {
 		out = "(sem saída)"
 	}
-	return out
+	return Visible(out)
 }
 
 // Toggle abre ou fecha uma ferramenta, um raciocínio ou um grupo; ToggleTools, tudo de uma vez.

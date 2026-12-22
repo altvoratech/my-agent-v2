@@ -20,11 +20,17 @@ Testes: `go test -race ./...`.
 
 ## O que tem
 
-- **Aprovação da leva inteira:** tudo o que o modelo pediu na mesma mensagem aparece em uma janela. `y` permite
-  todas, `a` libera essas ferramentas até o fim da conversa, `u` pergunta uma por uma, `n` nega todas, Esc para.
-  O que a política marca, ou o que mudou depois de aprovado, pergunta de novo.
+- **Aprovação em lote:** `↑↓` escolhem a ação, `Espaço` ou clique na caixa marca/desmarca. `Enter` confirma
+  a seleção após uma mudança: as desmarcadas são negadas. Sem editar, `y` permite todas e `u` separa a leva.
+  `n` nega todas, Esc interrompe. `Tab` alterna lista e detalhes; `PgUp`/`PgDn` e roda rolam a prévia.
+  Em 140 colunas ou mais a lista fica ao lado da prévia. Abaixo de 32×11 é preciso ampliar para decidir.
+- **Permissões da conversa:** `a` mostra quais ferramentas serão liberadas, inclusive com outros argumentos;
+  `Enter` confirma e Backspace volta. `/revogar` cancela essas permissões. A política continua valendo.
+  Um pedido aprovado em lote com argumentos alterados exige nova revisão.
 - **Resumo do que ele fez:** `+ 2 comandos · 1 leitura`; o clique abre, Ctrl+O abre tudo.
-- **Código em painel próprio**, também na aprovação.
+- **Código em painel próprio**, também na aprovação e nos comandos do `/test`. `↳` indica continuação visual;
+  `Ctrl+L` alterna a numeração de blocos com várias linhas. `Ctrl+O` expande também os comandos do Tester.
+- **Plano de tarefas:** as atualizações de `TodoWrite` substituem o painel anterior, com progresso e estado por tarefa.
 - **Raciocínio:** `/effort` escolhe o nível; o texto aparece enquanto chega e depois fica recolhido.
 - **Parar:** Esc duas vezes, Ctrl+C, ou escrever `stop`.
 
@@ -33,13 +39,19 @@ Testes: `go test -race ./...`.
 ## Falta
 
 - [ ] perguntas do modelo (`ask_question`): por isso o modo `real` deixa essa ferramenta de fora
-- [ ] plano de tarefas
 - [ ] `@` para arquivos, imagem colada e o resumo de colagens grandes
 - [ ] lista de conversas e retomada
 - [ ] temas, e salvar o modelo e o raciocínio escolhidos
 - [ ] enhancer
 - [ ] tokens e contexto usado
 - [ ] Tab colado vira 4 espaços
+
+## Conferir com modelo falso
+
+Na bancada, envie `juntos:[["bash",{"command":"echo um"}],["bash",{"command":"echo dois"}],["bash",{"command":"echo três"}]]`.
+Pressione `↓`, `Espaço` e `Enter`. Confira `3 comandos · 1 negada` e expanda com `Ctrl+O`.
+`/test validação completa` mostra duas chamadas e um plano atualizado; `markdown` exercita o painel de Go.
+Para medir o reaproveitamento dos painéis durante o streaming: `go test ./bubble -bench Streaming -benchmem`.
 
 ## Por que Bubble Tea
 

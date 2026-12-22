@@ -177,6 +177,9 @@ func TestAlways(t *testing.T) {
 	c.Always(s)
 	f.next(t, "approval")
 	wait("fechar a primeira", func() bool { return s.Approval == nil })
+	if len(s.Permissions()) != 1 {
+		t.Fatal("permissão ausente após envio")
+	}
 	ask(`{"type":"approval_request","id":"2","tool":"Bash","input":{"command":"pwd"}}`)
 	if s.Approval.Open() {
 		t.Error("depois de sempre, a janela não deve abrir")
@@ -200,6 +203,64 @@ func TestAlways(t *testing.T) {
 	ask(`{"type":"assistant_start","id":"m"}`)
 	if s.Approval != nil {
 		t.Error("o modelo seguiu: o pedido não vale mais")
+	}
+	c.Enter(s, "/revogar")
+	ask(`{"type":"approval_request","id":"5","tool":"Bash","input":{"command":"pwd"}}`)
+	if !s.Approval.Open() {
+		t.Fatal("permissão revogada ainda ativa")
+	}
+}
+
+func TestAlwaysFailure(t *testing.T) {
+	_, c, s, wait := open(t)
+	s.always = map[string]bool{"Read": true}
+	c.Apply(s, []byte(`{"type":"approval_request","id":"1","tool":"Bash"}`))
+	c.ws.Load().CloseNow()
+	c.Always(s)
+	wait("falha de envio", func() bool { return !s.Approval.Sent })
+	if s.always["Bash"] || !s.always["Read"] {
+		t.Fatalf("permissões após falha: %v", s.Permissions())
+	}
+}
+
+func TestMixedBatch(t *testing.T) {
+	f, c, s, wait := open(t)
+	ask := func(raw string) { c.Apply(s, []byte(raw)) }
+	check := func(id string, ok bool) {
+		t.Helper()
+		if v := f.next(t, "approval"); v["id"] != id || v["approved"] != ok {
+			t.Fatalf("esperado %s %v, chegou %v", id, ok, v)
+		}
+		wait("envio", func() bool { return s.Approval == nil })
+	}
+	ask(`{"type":"approval_request","id":"1","toolId":"a","tool":"Read","next":[{"id":"b","tool":"Bash"},{"id":"c","tool":"Write"},{"id":"d","tool":"Read"}]}`)
+	c.Select(s, []bool{true, true, false, true})
+	check("1", true)
+	ask(`{"type":"approval_request","id":"2","toolId":"b","tool":"Bash","risk":true,"next":[{"id":"c","tool":"Write"},{"id":"d","tool":"Read"}]}`)
+	if !s.Approval.Open() || len(s.Approval.Next) != 0 {
+		t.Fatal("reconfirmação deve isolar o pedido de risco")
+	}
+	c.Answer(s, true)
+	check("2", true)
+	ask(`{"type":"approval_request","id":"3","toolId":"c","tool":"Write"}`)
+	check("3", false)
+	ask(`{"type":"approval_request","id":"4","toolId":"d","tool":"Read"}`)
+	check("4", true)
+}
+
+func TestTesterAndPlan(t *testing.T) {
+	c, s := &Client{}, &State{}
+	for _, raw := range []string{
+		`{"type":"tester_start","id":"a"}`,
+		`{"type":"tester_tool","id":"a","command":"echo oi"}`,
+		`{"type":"tester_tool","id":"a","command":"pwd"}`,
+		`{"type":"tool_use","toolName":"TodoWrite","toolInput":{"todos":[{"content":"teste","status":"pending"}]}}`,
+		`{"type":"tool_use","toolName":"TodoWrite","toolInput":{"todos":[{"content":"teste","status":"completed"}]}}`,
+	} {
+		c.Apply(s, []byte(raw))
+	}
+	if len(s.Messages) != 5 || s.Messages[2].Role != "tester_command" || s.Messages[3].Text != "pwd" || s.Messages[4].ID != "a" || s.Messages[1].Plan[0].Status != "completed" || s.Doing() == "trabalhando" {
+		t.Fatalf("histórico: %+v", s.Messages)
 	}
 }
 

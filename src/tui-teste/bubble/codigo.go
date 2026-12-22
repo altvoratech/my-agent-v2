@@ -1,13 +1,17 @@
 package main
 
 import (
+	"fmt"
+	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"charm.land/lipgloss/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/alecthomas/chroma/v2/quick"
 	xansi "github.com/charmbracelet/x/ansi"
+	"tui-teste/chat"
 )
 
 const codeBG = "\x1b[48;2;28;29;36m"
@@ -16,29 +20,139 @@ var fence = regexp.MustCompile("^(\\s*)(`{3,}|~{3,})\\s*([\\w+#.-]*)[^`]*$")
 
 // panel mostra código em um bloco próprio: fundo, linguagem no alto, cores, e linha comprida
 // quebrada em vez de cortada. lang também pode ser um nome de arquivo.
-func panel(lang, code string, width int) string {
-	code = strings.ReplaceAll(strings.Trim(code, "\n"), "\t", "    ")
-	name := lang
-	if l := lexers.Get(lang); l != nil {
-		name = l.Config().Name
-	} else if l := lexers.Match(lang); l != nil {
-		name = l.Config().Name
+func (m *model) panel(lang, code string, width int) string {
+	key := panelKey{lang, code, width, m.hideNumbers}
+	if hit, ok := m.panels[key]; ok {
+		return hit
 	}
-	var b strings.Builder
-	if quick.Highlight(&b, code, name, "terminal16m", "tokyonight-night") != nil {
-		b.Reset()
-		b.WriteString(code) // sem cores, mas inteiro
+	out := renderPanel(lang, code, width, !m.hideNumbers)
+	// Limita também o que fica retido de respostas ainda chegando.
+	cost := len(code) + len(lang) + len(out)
+	if cost <= 512<<10 {
+		if m.panels == nil || m.panelBytes+cost > 2<<20 || len(m.panels) >= 128 {
+			m.panels = make(map[panelKey]string)
+			m.panelBytes = 0
+		}
+		m.panels[key] = out
+		m.panelBytes += cost
 	}
-	lines := strings.Split(strings.TrimRight(lipgloss.Wrap(b.String(), max(1, width-2), ""), "\n"), "\n")
-	if name != "" {
-		lines = append([]string{dim.Render(strings.ToLower(name))}, lines...)
+	return out
+}
+
+type panelKey struct {
+	lang, code  string
+	width       int
+	hideNumbers bool
+}
+
+func tabs(s string) string {
+	if !strings.Contains(s, "\t") {
+		return s
 	}
+	lines := strings.Split(s, "\n")
 	for i, line := range lines {
-		// Cada cor termina apagando tudo; o fundo volta logo depois.
-		line = strings.NewReplacer("\x1b[0m", "\x1b[0m"+codeBG, "\x1b[m", "\x1b[m"+codeBG).Replace(line)
-		lines[i] = codeBG + " " + line + strings.Repeat(" ", max(0, width-1-lipgloss.Width(line))) + "\x1b[0m"
+		var b strings.Builder
+		parts := strings.Split(line, "\t")
+		for j, part := range parts {
+			if j > 0 {
+				b.WriteString(strings.Repeat(" ", 4-lipgloss.Width(parts[j-1])%4))
+			}
+			b.WriteString(part)
+		}
+		lines[i] = b.String()
 	}
 	return strings.Join(lines, "\n")
+}
+
+func highlight(lang, code string) (string, string) {
+	name := filepath.Base(lang)
+	switch strings.ToLower(name) {
+	case "", ".", "text", "plaintext", "console", "saída", "erro":
+		if name == "." {
+			name = ""
+		}
+		return name, code
+	case "sh", "shell":
+		name = "bash"
+	case "patch", "diff":
+		lines := strings.Split(code, "\n")
+		for i, line := range lines {
+			switch {
+			case strings.HasPrefix(line, "+"):
+				lines[i] = green.Render(line)
+			case strings.HasPrefix(line, "-"):
+				lines[i] = red.Render(line)
+			case strings.HasPrefix(line, "@@"):
+				lines[i] = blue.Render(line)
+			}
+		}
+		return "diff", strings.Join(lines, "\n")
+	}
+	l := lexers.Get(name)
+	if l == nil {
+		l = lexers.Match(name)
+	}
+	if l == nil {
+		return name, code
+	}
+	name = l.Config().Name
+	var b strings.Builder
+	if err := quick.Highlight(&b, code, name, "terminal16m", "tokyonight-night"); err != nil || xansi.Strip(b.String()) != code {
+		return name, code
+	}
+	return strings.ToLower(name), b.String()
+}
+
+var sgr = regexp.MustCompile("\x1b\\[[0-9;]*m")
+var restoreBG = strings.NewReplacer("\x1b[0m", "\x1b[0m"+codeBG, "\x1b[m", "\x1b[m"+codeBG)
+
+func renderPanel(lang, code string, width int, numbers bool) string {
+	width = max(1, width)
+	name, painted := highlight(chat.Visible(lang), tabs(chat.Visible(code)))
+	raw := strings.Split(painted, "\n")
+	digits := len(strconv.Itoa(len(raw)))
+	numbered := numbers && len(raw) > 1 && width >= digits+12
+	gutter := 1
+	if numbered {
+		gutter = digits + 1
+	}
+	room := max(2, width-gutter-1)
+	var rows []string
+	add := func(s string) {
+		if lipgloss.Width(s) > width {
+			s = xansi.Truncate(s, width, "")
+		}
+		rows = append(rows, codeBG+restoreBG.Replace(s)+strings.Repeat(" ", max(0, width-lipgloss.Width(s)))+"\x1b[0m")
+	}
+	if name != "" {
+		add(" " + blue.Render(xansi.Truncate(name, max(1, width-2), "…")))
+	}
+	// Cada linha deve poder ser exibida isoladamente, inclusive após rolagem.
+	active := ""
+	for i, line := range raw {
+		for j, part := range strings.Split(xansi.Hardwrap(line, room, true), "\n") {
+			label := ""
+			if numbered {
+				label = strconv.Itoa(i + 1)
+			}
+			if j > 0 {
+				label = "↳"
+			}
+			prefix := fmt.Sprintf("%*s", gutter-1, label)
+			if label == "" || numbered {
+				prefix += " "
+			}
+			add(dim.Render(prefix) + active + part)
+			for _, seq := range sgr.FindAllString(part, -1) {
+				if seq == "\x1b[0m" || seq == "\x1b[m" {
+					active = ""
+				} else {
+					active += seq
+				}
+			}
+		}
+	}
+	return strings.Join(rows, "\n")
 }
 
 var item = regexp.MustCompile(`^\s*([-*+]|\d+[.)])\s+`)
@@ -75,26 +189,52 @@ func (m *model) markdown(text string, width int) string {
 	}
 	type block struct{ lang, code string }
 	blocks, out := []block{}, []string{}
-	const first = rune(0x100000) // área de uso privado: não aparece em texto comum
+	first := rune(0x100000)
+	// O próprio documento pode conter caracteres da área de uso privado.
+	for _, r := range text {
+		if r >= first {
+			first = r + 1
+		}
+	}
 	lines := strings.Split(text, "\n")
+	if first+rune(len(lines)) > 0x10ffff {
+		if pretty, err := m.md.Render(text); err == nil {
+			return strings.Trim(pretty, "\n")
+		}
+		return text
+	}
 	for i := 0; i < len(lines); i++ {
-		f := fence.FindStringSubmatch(lines[i])
+		source := lines[i]
+		for strings.HasPrefix(source, ">") {
+			source = strings.TrimPrefix(source[1:], " ")
+		}
+		quote := lines[i][:len(lines[i])-len(source)]
+		f := fence.FindStringSubmatch(source)
 		if f == nil {
 			out = append(out, lines[i])
 			continue
 		}
 		code := []string{}
 		for i++; i < len(lines); i++ { // sem fechar, ainda está chegando: vai até o fim
-			if end := strings.TrimSpace(lines[i]); len(end) >= len(f[2]) && strings.Trim(end, f[2][:1]) == "" {
+			line, ok := strings.CutPrefix(lines[i], quote)
+			if !ok && strings.TrimSpace(lines[i]) == strings.TrimSpace(quote) {
+				code = append(code, "")
+				continue
+			}
+			if !ok {
+				i--
 				break
 			}
-			line := lines[i]
+			if end := strings.TrimSpace(line); len(end) >= len(f[2]) && strings.Trim(end, f[2][:1]) == "" {
+				break
+			}
 			for n := len(f[1]); n > 0 && strings.HasPrefix(line, " "); n-- {
 				line = line[1:]
 			}
 			code = append(code, line)
 		}
-		out = append(out, f[1]+"```text", f[1]+string(first+rune(len(blocks))), f[1]+"```")
+		prefix := quote + f[1]
+		out = append(out, prefix+"```text", prefix+string(first+rune(len(blocks))), prefix+"```")
 		blocks = append(blocks, block{f[3], strings.Join(code, "\n")})
 	}
 	pretty, err := m.md.Render(strings.Join(joinItems(out), "\n"))
@@ -110,7 +250,8 @@ func (m *model) markdown(text string, width int) string {
 		}
 		b := blocks[[]rune(plain[at:])[0]-first]
 		left := lipgloss.Width(plain[:at])
-		lines[i] = lipgloss.NewStyle().PaddingLeft(left).Render(panel(b.lang, b.code, max(10, width-left)))
+		left = min(left, max(0, width-6))
+		lines[i] = lipgloss.NewStyle().PaddingLeft(left).Render(m.panel(b.lang, b.code, max(1, width-left)))
 		found++
 	}
 	if found < len(blocks) { // alguma marca se perdeu: melhor o desenho padrão que sumir com código

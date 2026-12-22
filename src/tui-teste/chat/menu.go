@@ -22,6 +22,7 @@ var commands = []Item{
 	{Value: "/test", Hint: "rodar tester"},
 	{Value: "/digest", Hint: "salvar resumo em HTML"},
 	{Value: "/tools", Hint: "mostrar/ocultar resultados (Ctrl+O)"},
+	{Value: "/revogar", Hint: "revogar permissões desta conversa"},
 	{Value: "/exit", Hint: "fechar"},
 }
 
@@ -144,6 +145,11 @@ func (c *Client) run(s *State, text string) (clear, quit bool) {
 		return true, true
 	case "/tools":
 		s.ToggleTools()
+		return true, false
+	case "/revogar":
+		s.permissionEpoch++
+		s.always = nil
+		s.note("Permissões da conversa revogadas")
 		return true, false
 	case "/model", "/effort":
 		s.Picking, s.Picker, s.at, s.atText = true, "", 0, ""

@@ -24,6 +24,11 @@ var kinds = map[string][2]string{
 // tool monta a ferramenta com o nome curto: verbo, alvo e detalhe.
 func (c *Client) tool(name string, in map[string]any) *Tool {
 	t := &Tool{Name: name, Verb: name, Target: target(in), Command: command(in), Running: true}
+	t.Command, t.Target = Visible(t.Command), Visible(t.Target)
+	if name == "Edit" || name == "Write" {
+		v := (Action{Tool: name, Input: in}).Show()
+		t.Preview, t.Lang = v.Code, v.Lang
+	}
 	if v := verbs[name]; v != "" {
 		t.Verb = v
 	}
@@ -168,7 +173,7 @@ func (a Action) Show() Show {
 		out.Title, out.Head, out.Lang, out.Code = "Executar comando", "", "bash", text("command")
 		used = []string{"command"}
 	case "Write":
-		out.Title, out.Lang, out.Code = "Escrever arquivo", out.Head, text("content")
+		out.Title, out.Lang, out.Code = "Escrever arquivo", Visible(out.Head), text("content")
 		used = append(used, "content")
 	case "Edit":
 		out.Title, out.Lang = "Editar arquivo", "diff"
@@ -199,12 +204,12 @@ func (a Action) Show() Show {
 		}
 		rest = append(rest, k+": "+v)
 	}
-	out.Head, out.Code, out.Rest = visible(out.Head), visible(out.Code), visible(strings.Join(rest, "\n"))
+	out.Head, out.Code, out.Rest = Visible(out.Head), Visible(out.Code), Visible(strings.Join(rest, "\n"))
 	return out
 }
 
-// visible troca códigos de terminal por símbolos: não podem esconder nem disfarçar parte do pedido.
-func visible(s string) string {
+// Visible troca códigos de terminal por símbolos antes da aplicação dos estilos.
+func Visible(s string) string {
 	return strings.Map(func(r rune) rune {
 		switch {
 		case r == '\n' || r == '\t':

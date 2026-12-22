@@ -4,7 +4,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"image/color"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,24 +48,27 @@ type hit struct {
 }
 
 type model struct {
-	chat   *chat.Client
-	state  chat.State
-	view   viewport.Model
-	input  textarea.Model
-	filter textinput.Model // busca do seletor de modelo
-	hits   []hit           // linhas da conversa que abrem uma ferramenta
-	spin   spinner.Model
-	md     *glamour.TermRenderer
-	done   map[string]string // Markdown já pronto: só a resposta em curso é refeita
-	width  int
-	height int
-	drawn  bool      // já há um redesenho marcado
-	wheel  int       // giros da roda que ainda não foram para a tela
-	turned bool      // já há uma rolagem marcada
-	shown  *string   // última tela desenhada
-	typed  time.Time // última letra no campo
-	esc    time.Time // primeiro Esc; o segundo, logo depois, para a resposta
-	peek   int       // rolagem dentro da janela de aprovação
+	chat        *chat.Client
+	state       chat.State
+	view        viewport.Model
+	input       textarea.Model
+	filter      textinput.Model // busca do seletor de modelo
+	hits        []hit           // linhas da conversa que abrem uma ferramenta
+	spin        spinner.Model
+	md          *glamour.TermRenderer
+	done        map[string]string // Markdown já pronto: só a resposta em curso é refeita
+	width       int
+	height      int
+	drawn       bool      // já há um redesenho marcado
+	wheel       int       // giros da roda que ainda não foram para a tela
+	turned      bool      // já há uma rolagem marcada
+	shown       *string   // última tela desenhada
+	typed       time.Time // última letra no campo
+	esc         time.Time // primeiro Esc; o segundo, logo depois, para a resposta
+	review      review
+	panels      map[panelKey]string
+	panelBytes  int
+	hideNumbers bool
 }
 
 func (m model) Init() tea.Cmd { return tea.Batch(m.next(), m.spin.Tick) }
@@ -85,17 +87,33 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		style.Document.Margin, style.Document.BlockPrefix, style.Document.BlockSuffix = &none, "", ""
 		style.H2.Prefix, style.H3.Prefix, style.H4.Prefix = "", "", ""
 		style.CodeBlock.Margin = &none
-		m.md, _ = glamour.NewTermRenderer(glamour.WithStyles(style), glamour.WithWordWrap(m.width-6), glamour.WithHyperlinkMode(ansi.HyperlinkModeInline)) // com erro fica nil, e a resposta sai sem cores
-		m.input.SetWidth(m.width - 3)
+		m.md, _ = glamour.NewTermRenderer(glamour.WithStyles(style), glamour.WithWordWrap(max(1, m.width-6)), glamour.WithHyperlinkMode(ansi.HyperlinkModeInline)) // com erro fica nil, e a resposta sai sem cores
+		m.input.SetWidth(max(1, m.width-3))
+		m.review.offset = 0
 		m.layout()
 	case received:
 		before := m.state.Approval
+		wasOpen := before.Open()
+		id := m.chat.ID
 		msg(&m.state)
-		if m.state.Approval != before {
-			m.peek = 0
+		if id != m.chat.ID {
+			m.done = map[string]string{}
+			m.panels = nil
+			m.panelBytes = 0
+		}
+		if m.state.Approval != before || wasOpen != m.state.Approval.Open() {
+			m.review = newReview(m.state.Approval)
+			if m.state.Approval.Open() {
+				m.state.Picking = false
+				m.filter.Reset()
+			}
 		}
 		if text, ok := m.state.TakeDraft(m.input.Value()); ok {
 			m.input.SetValue(text)
+		}
+		if m.state.Approval.Open() && !wasOpen {
+			m.layout()
+			m.reviewLayout() // aquece o cache antes dos quadros de espera
 		}
 		if !m.drawn { // junta os pedaços que chegam colados
 			m.drawn = true
@@ -125,9 +143,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if m.state.Approval.Open() {
-			m.peek += map[bool]int{true: -1, false: 1}[msg.Button == tea.MouseWheelUp]
-			m.approve() // segura a rolagem nos limites
-			return m, nil
+			return m.answer(map[bool]string{true: "wheelup", false: "wheeldown"}[msg.Button == tea.MouseWheelUp]), nil
 		}
 		m.wheel += map[bool]int{true: -3, false: 3}[msg.Button == tea.MouseWheelUp]
 		if !m.turned {
@@ -136,14 +152,29 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, cmd
 	case tea.KeyPressMsg:
+		if msg.String() == "ctrl+l" && !m.state.Picking {
+			m.hideNumbers = !m.hideNumbers
+			m.done = map[string]string{}
+			m.review.offset = 0
+			m.layout()
+			return m, nil
+		}
 		if a := m.state.Approval; a.Open() && !m.state.Picking && msg.String() != "ctrl+c" {
-			switch {
-			case time.Since(m.typed) < grace: // a janela abriu no meio de uma frase: segue no campo
-			case time.Since(a.Shown) < grace:
-				return m, nil
-			default:
-				return m.answer(msg.String()), nil
+			// Se a janela interrompeu a digitação, preserve o rascunho até
+			// a primeira pausa. Nenhum atalho do compositor é disparado.
+			if msg.Text != "" && time.Since(m.typed) < grace && msg.String() != "esc" {
+				m.input, cmd = m.input.Update(msg)
+				m.typed = time.Now()
+				m.layout()
+				return m, cmd
 			}
+			if msg.IsRepeat {
+				switch msg.String() {
+				case "y", "n", "a", "u", "enter", "space", " ":
+					return m, nil
+				}
+			}
+			return m.answer(msg.String()), nil
 		}
 		open := len(m.menu()) > 0
 		switch key := msg.String(); key {
@@ -211,35 +242,6 @@ const again = 3 * time.Second
 
 // grace evita que uma letra digitada no campo responda a uma janela que acabou de abrir.
 const grace = 400 * time.Millisecond
-
-// answer trata as teclas e os botões da janela de aprovação.
-func (m model) answer(key string) model {
-	switch key {
-	case "y":
-		m.chat.Answer(&m.state, true)
-	case "a":
-		m.chat.Always(&m.state)
-	case "n":
-		m.chat.Answer(&m.state, false)
-	case "u":
-		m.state.Single()
-		m.peek = 0
-	case "esc":
-		m.chat.Stop(&m.state)
-	case "up":
-		m.peek--
-	case "down":
-		m.peek++
-	case "pgup":
-		m.peek -= 10
-	case "pgdown":
-		m.peek += 10
-	}
-	if m.state.Approval != nil {
-		m.approve() // segura a rolagem nos limites
-	}
-	return m
-}
 
 // scroll aplica os giros juntados e marca a próxima rolagem, no máximo uma por quadro.
 func (m *model) scroll() tea.Cmd {
@@ -343,6 +345,14 @@ func (m *model) messages() string {
 			put(user.Width(m.width).Render(x.Text), "")
 		case "notice":
 			put(dim.Width(m.width).PaddingLeft(2).Render("· "+x.Text), "")
+		case "plan":
+			put(planView(x.Plan, m.width), "")
+		case "tester_command":
+			from := i
+			for i+1 < len(all) && all[i+1].Role == "tester_command" {
+				i++
+			}
+			m.tester(all[from:i+1], put)
 		case "system":
 			put(red.Width(m.width).PaddingLeft(2).Render(x.Text), "")
 		case "end":
@@ -428,10 +438,7 @@ func (m *model) step(x chat.Message, left int, put func(string, string)) {
 	if !t.Open {
 		return
 	}
-	if t.Command != "" {
-		put(inside.Render(panel("bash", t.Command, room-2)), "")
-	}
-	put(inside.Render(dim.Width(room-2).Render(strings.ReplaceAll(t.Detail(), "\t", "    "))), "")
+	put(inside.Render(m.toolDetail(t, max(1, room-2))), "")
 }
 
 func (m *model) header() string {
@@ -480,6 +487,9 @@ func (m *model) footer() string {
 		right = ""
 	}
 	gap := max(1, m.width-2-lipgloss.Width(status)-lipgloss.Width(right))
+	if allowed := m.state.Permissions(); len(allowed) > 0 {
+		parts = append(parts, accent.Render(xansi.Truncate("  /revogar · liberado: "+strings.Join(allowed, ", "), m.width, "…")))
+	}
 	return strings.Join(append(parts, box.Render(inside), "  "+xansi.Truncate(status, m.width-2, "…")+strings.Repeat(" ", gap)+right), "\n")
 }
 
@@ -511,87 +521,6 @@ func (m *model) compose() *lipgloss.Compositor {
 	lines = append(lines, "", dim.Render(xansi.Truncate(m.chat.Position(&m.state, m.query())+" · ↑↓ ou clique · Enter escolhe · Esc fecha", inner, "…")))
 	box := card.Width(inner + 4).Render(strings.Join(lines, "\n"))
 	window := lipgloss.NewLayer(box).ID("janela").Z(1).X((m.width - lipgloss.Width(box)) / 2).Y(max(0, (m.height-lipgloss.Height(box))/2)).AddLayers(rows...)
-	return lipgloss.NewCompositor(lipgloss.NewLayer(faded.Render(xansi.Strip(m.page()))), window)
-}
-
-// request escreve por extenso tudo que a resposta vale.
-func (m *model) request(a *chat.Approval, width int) []string {
-	key := fmt.Sprintf("aprovar:%s:%d", a.Request, len(a.Next)) // a janela é redesenhada o tempo todo
-	if text, ok := m.done[key]; ok {
-		return strings.Split(text, "\n")
-	}
-	parts, all := []string{}, a.Actions()
-	for i, x := range all {
-		v := x.Show()
-		if len(all) > 1 {
-			if i > 0 {
-				parts = append(parts, "")
-			}
-			parts = append(parts, accent.Render(fmt.Sprintf("%d. %s", i+1, v.Title)))
-		}
-		if v.Head != "" {
-			parts = append(parts, white.Width(width).Render(v.Head))
-		}
-		if v.Code != "" {
-			parts = append(parts, panel(v.Lang, v.Code, width))
-		}
-		if v.Rest != "" {
-			parts = append(parts, dim.Width(width).Render(v.Rest))
-		}
-	}
-	m.done[key] = strings.Join(parts, "\n")
-	return strings.Split(m.done[key], "\n")
-}
-
-// approve mostra o pedido inteiro no centro; se não couber, ele rola.
-func (m *model) approve() *lipgloss.Compositor {
-	a := m.state.Approval
-	inner := min(96, m.width-4) - 4
-	n := len(a.Actions())
-	title, yes, no := a.Show().Title+"?", "y permitir", "n negar"
-	if n > 1 {
-		title, yes, no = fmt.Sprintf("Permitir %d ações?", n), fmt.Sprintf("y permitir as %d", n), "n negar todas"
-	}
-	options := [][2]string{{"y", yes}, {"a", "a sempre"}, {"u", "u uma por uma"}, {"n", no}, {"esc", "Esc parar"}}
-	colors := map[string]color.Color{"y": green.GetForeground(), "a": accent.GetForeground(), "u": blue.GetForeground(), "n": red.GetForeground(), "esc": dim.GetForeground()}
-	button := lipgloss.NewStyle().Padding(0, 1).Background(lipgloss.Color("#2f3340"))
-	type place struct {
-		id, face string
-		x, y     int
-	}
-	places, rows := []place{}, []string{""}
-	for _, b := range options {
-		if b[0] == "a" && a.Risk || b[0] == "u" && n == 1 {
-			continue
-		}
-		face := button.Foreground(colors[b[0]]).Render(b[1])
-		if used := lipgloss.Width(rows[len(rows)-1]); used > 0 && used+lipgloss.Width(face) > inner {
-			rows = append(rows, "")
-		}
-		last := len(rows) - 1
-		places = append(places, place{b[0], face, lipgloss.Width(rows[last]), last})
-		rows[last] += face + " "
-	}
-	if a.Sent {
-		places, rows = nil, []string{dim.Render("enviando…")}
-	}
-	body := m.request(a, inner)
-	size := max(1, min(len(body), m.height-9-len(rows)))
-	m.peek = max(0, min(m.peek, len(body)-size))
-	lines := append([]string{accent.Bold(true).Render("⚠ " + title), ""}, body[m.peek:m.peek+size]...)
-	if len(body) > size {
-		lines = append(lines, accent.Render(xansi.Truncate(fmt.Sprintf("linhas %d a %d de %d · ↑↓ ou roda para ver o resto", m.peek+1, m.peek+size, len(body)), inner, "…")))
-	}
-	if a.Risk {
-		lines = append(lines, red.Render(xansi.Truncate("A política pede confirmação para esta ação", inner, "…")))
-	}
-	lines = append(lines, "")
-	buttons := []*lipgloss.Layer{}
-	for _, p := range places {
-		buttons = append(buttons, lipgloss.NewLayer(p.face).ID(p.id).X(p.x+2).Y(len(lines)+1+p.y).Z(2))
-	}
-	box := card.Width(inner + 4).Render(strings.Join(append(lines, rows...), "\n"))
-	window := lipgloss.NewLayer(box).ID("janela").Z(1).X((m.width - lipgloss.Width(box)) / 2).Y(max(0, (m.height-lipgloss.Height(box))/2)).AddLayers(buttons...)
 	return lipgloss.NewCompositor(lipgloss.NewLayer(faded.Render(xansi.Strip(m.page()))), window)
 }
 
