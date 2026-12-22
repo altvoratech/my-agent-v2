@@ -1,0 +1,92 @@
+// my-agent-server fica entre as telas e o motor, restrito à máquina local.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+
+	"my-agent-server/internal/config"
+	"my-agent-server/internal/server"
+)
+
+func main() {
+	if len(os.Args) > 1 && os.Args[1] == "digest" {
+		if err := local(context.Background(), os.Args[1:], os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "my-agent-server:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	port := flag.Uint("port", 0, "porta local (0 escolhe uma porta livre)")
+	var opts server.Options
+	flag.StringVar(&opts.Motor, "motor", "", "script que liga o motor (padrão: ../motor/entrada.mjs ao lado do binário)")
+	flag.StringVar(&opts.Web, "web", "", "pasta da tela compilada")
+	flag.StringVar(&opts.DB, "db", "", "banco de conversas (padrão: chat.db no perfil)")
+	flag.StringVar(&opts.Model, "modelo", "", "usa sempre este modelo (provedor/id), qualquer que seja o escolhido na tela")
+	flag.Parse()
+	if opts.Motor == "" {
+		// Nunca procurar código a executar na pasta do projeto aberto.
+		exe, _ := os.Executable()
+		opts.Motor = filepath.Join(filepath.Dir(exe), "..", "motor", "entrada.mjs")
+	}
+	if flag.NArg() != 0 || *port > 65535 {
+		flag.Usage()
+		os.Exit(2)
+	}
+	dir := os.Getenv("LOG_DIR")
+	if dir == "" {
+		project, err := config.CurrentProject()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "my-agent-server:", err)
+			os.Exit(1)
+		}
+		dir = filepath.Join(project.Profile, "logs")
+	}
+	if _, err := server.OpenLog(dir); err != nil {
+		fmt.Fprintln(os.Stderr, "my-agent-server: log:", err)
+		os.Exit(1)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", *port))
+	if err == nil {
+		fmt.Printf("http://%s\n", listener.Addr())
+		err = serve(ctx, listener, opts)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "my-agent-server:", err)
+		os.Exit(1)
+	}
+}
+
+func serve(ctx context.Context, listener net.Listener, opts server.Options) error {
+	handler, closeWeb := server.Web(ctx, listener.Addr().String(), opts)
+	defer closeWeb()
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 90 * time.Second}
+	done := make(chan error, 1)
+	go func() { done <- srv.Serve(listener) }()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		drain, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(drain); err != nil {
+			srv.Close()
+			return err
+		}
+		if err := <-done; !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
+	}
+}

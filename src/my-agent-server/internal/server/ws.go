@@ -1,0 +1,677 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+	"my-agent-server/internal/rpc"
+	"my-agent-server/internal/session"
+)
+
+// A TUI e a web do my-agent falam por /ws, no formato que o Express definiu
+// (web/server/types.ts). Aqui os eventos do pi viram as mensagens delas.
+
+// peer é uma tela conectada.
+type peer struct {
+	out  chan []byte
+	drop context.CancelFunc
+}
+
+// send nunca espera: tela travada é desconectada e, ao voltar, lê o histórico.
+func (p *peer) send(raw []byte) {
+	select {
+	case p.out <- raw:
+	default:
+		p.drop()
+	}
+}
+
+func packet(v object) []byte {
+	raw, _ := json.Marshal(v)
+	return raw
+}
+
+type block struct{ id, role, text string }
+
+type ask struct {
+	id, content, model, cwd, effort string
+	compact                         bool
+}
+
+// room junta as telas abertas na mesma conversa e a fila de pedidos dela.
+type room struct {
+	h    *hub
+	id   string
+	work sync.Mutex // preso enquanto um pedido roda
+
+	mu            sync.Mutex
+	peers         map[*peer]bool
+	queue         []ask
+	running, gone bool
+	busy          bool // há pedido sem "result"; a tela que chega precisa saber
+	cancel        context.CancelCauseFunc
+	open          *block // texto ou raciocínio em andamento
+	waiting       []byte // aprovação sem resposta
+
+	// Só o turno em andamento usa os campos abaixo.
+	model         string // provedor/id que está respondendo
+	spoke         bool
+	calls         map[string]string // id da chamada → id gravado
+	input, output int
+	cost          float64
+}
+
+func (h *hub) room(id string) *room {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	r := h.rooms[id]
+	if r == nil {
+		r = &room{h: h, id: id, peers: map[*peer]bool{}}
+		h.rooms[id] = r
+	}
+	return r
+}
+
+// forget encerra o turno e o motor de uma conversa apagada.
+func (h *hub) forget(id string) {
+	r := h.room(id)
+	r.mu.Lock()
+	r.gone, r.queue = true, nil
+	if r.cancel != nil {
+		r.cancel(errAbort)
+	}
+	r.mu.Unlock()
+	r.work.Lock()
+	defer r.work.Unlock()
+	h.mu.Lock()
+	c := h.chats[id]
+	delete(h.chats, id)
+	delete(h.rooms, id)
+	h.mu.Unlock()
+	if c != nil {
+		c.op.Lock()
+		c.stop()
+		c.op.Unlock()
+	}
+	if _, err := h.db.Exec(`DELETE FROM chats WHERE id=?`, id); err != nil {
+		log.Print("apagar conversa: ", err)
+	}
+}
+
+func (h *hub) socket(w http.ResponseWriter, r *http.Request) {
+	conn, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer conn.CloseNow()
+	conn.SetReadLimit(32 << 20)
+	ctx, cancel := context.WithCancel(h.ctx)
+	defer cancel()
+	p := &peer{out: make(chan []byte, 4096), drop: cancel}
+	go func() {
+		defer cancel()
+		beat := time.NewTicker(30 * time.Second)
+		defer beat.Stop()
+		for {
+			var err error
+			limit, done := context.WithTimeout(ctx, 40*time.Second)
+			select {
+			case <-ctx.Done():
+				done()
+				return
+			case raw := <-p.out:
+				err = conn.Write(limit, websocket.MessageText, raw)
+			case <-beat.C:
+				err = conn.Ping(limit)
+			}
+			done()
+			if err != nil {
+				return
+			}
+		}
+	}()
+	p.send(packet(object{"type": "connected", "message": "Connected to chat server"}))
+	for {
+		_, raw, err := conn.Read(ctx)
+		if err != nil {
+			break
+		}
+		if err = h.receive(p, raw); err != nil {
+			p.send(packet(object{"type": "error", "error": err.Error()}))
+		}
+	}
+	h.mu.Lock()
+	rooms := make([]*room, 0, len(h.rooms))
+	for _, r := range h.rooms {
+		rooms = append(rooms, r)
+	}
+	h.mu.Unlock()
+	for _, r := range rooms {
+		r.mu.Lock()
+		delete(r.peers, p)
+		r.mu.Unlock()
+	}
+}
+
+func (h *hub) receive(p *peer, raw []byte) error {
+	var in struct {
+		Type, ChatID, Content, Model, CWD, Effort, EnhancedFrom, ID, Name string
+		Approved                                                          bool
+		Images                                                            []json.RawMessage
+	}
+	if json.Unmarshal(raw, &in) != nil || !validID.MatchString(in.ChatID) {
+		return errors.New("Invalid message format")
+	}
+	r := h.room(in.ChatID)
+	switch in.Type {
+	case "subscribe":
+		return r.join(p)
+	case "stop":
+		r.mu.Lock()
+		if r.cancel != nil {
+			r.cancel(errAbort)
+		}
+		r.mu.Unlock()
+	case "approval":
+		h.mu.Lock()
+		c := h.chats[in.ChatID]
+		h.mu.Unlock()
+		if c == nil || !c.decide(in.ID, in.Approved) {
+			return errors.New("essa aprovação não está mais aberta")
+		}
+	case "command":
+		if in.Name != "compact" {
+			return fmt.Errorf("/%s ainda não existe neste servidor", in.Name)
+		}
+		return r.push(p, ask{compact: true})
+	case "chat":
+		if len(in.Images) > 0 {
+			return errors.New("imagens ainda não funcionam neste servidor")
+		}
+		if strings.TrimSpace(in.Content) == "" {
+			return errors.New("mensagem vazia")
+		}
+		var found int
+		if h.talks.QueryRow(`SELECT 1 FROM chats WHERE id=?`, in.ChatID).Scan(&found) != nil {
+			return errors.New("conversa não encontrada")
+		}
+		cwd, err := h.workdir(in.ChatID, in.CWD)
+		if err != nil {
+			return err
+		}
+		a := ask{id: uuid(), content: in.Content, model: in.Model, cwd: cwd, effort: in.Effort}
+		if err = r.push(p, a); err != nil {
+			return err
+		}
+		_, err = h.talks.Exec(`UPDATE chats SET cwd=? WHERE id=?`, cwd, in.ChatID)
+		if err == nil {
+			_, err = h.talks.Exec(`INSERT INTO recent_projects(path,lastOpenedAt) VALUES(?,?) ON CONFLICT(path) DO UPDATE SET lastOpenedAt=excluded.lastOpenedAt`, cwd, isoNow())
+		}
+		if from, to := strings.TrimSpace(in.EnhancedFrom), strings.TrimSpace(in.Content); err == nil && from != "" && from != to {
+			_, err = h.talks.Exec(`INSERT INTO prompt_examples(id,original,final,createdAt) VALUES(?,?,?,?)`, uuid(), from, to, isoNow())
+		}
+		return err
+	}
+	return nil
+}
+
+func (h *hub) workdir(chat, cwd string) (string, error) {
+	if cwd == "" {
+		_ = h.talks.QueryRow(`SELECT COALESCE(cwd,'') FROM chats WHERE id=?`, chat).Scan(&cwd)
+	}
+	if cwd == "" {
+		return h.project.CWD, nil
+	}
+	path, err := filepath.EvalSymlinks(cwd)
+	if err != nil || !filepath.IsAbs(path) {
+		return "", fmt.Errorf("Diretório não encontrado: %s", cwd)
+	}
+	if info, err := os.Stat(path); err != nil || !info.IsDir() {
+		path = filepath.Dir(path)
+	}
+	return path, nil
+}
+
+// decide responde à aprovação aberta. Uma resposta atrasada não vale para outra.
+func (c *chat) decide(id string, allow bool) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p := c.pending
+	if p == nil || p.request["id"] != id || !time.Now().Before(p.expires) {
+		return false
+	}
+	c.pending = nil
+	if allow {
+		p.answer <- "allow"
+	} else {
+		p.answer <- "deny"
+	}
+	return true
+}
+
+// join manda o histórico e, se houver turno em andamento, o que já apareceu dele.
+func (r *room) join(p *peer) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	list, err := r.h.said(r.h.ctx, r.id)
+	if err != nil {
+		return err
+	}
+	p.send(packet(object{"type": "history", "messages": list, "busy": r.busy, "chatId": r.id}))
+	if r.open != nil {
+		p.send(r.start(r.open))
+		p.send(r.delta(r.open, r.open.text))
+	}
+	if r.waiting != nil {
+		p.send(r.waiting)
+	}
+	r.peers[p] = true
+	return nil
+}
+
+func (r *room) push(p *peer, a ask) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.gone {
+		return errors.New("conversa apagada")
+	}
+	if !a.compact {
+		if err := r.h.say(a.id, r.id, "user", a.content, ""); err != nil {
+			log.Print("gravar mensagem: ", err)
+			return errors.New("não foi possível gravar a mensagem; ela não foi enviada")
+		}
+	}
+	r.peers[p] = true
+	if !a.compact {
+		r.tell(object{"type": "user_message", "content": a.content})
+	}
+	r.queue = append(r.queue, a)
+	r.busy = true
+	if !r.running {
+		r.running = true
+		r.h.turns.Go(r.loop)
+	}
+	return nil
+}
+
+// tell exige r.mu preso.
+func (r *room) tell(v object) {
+	v["chatId"] = r.id
+	if v["type"] == "result" {
+		r.busy = len(r.queue) > 0
+	}
+	raw := packet(v)
+	for p := range r.peers {
+		p.send(raw)
+	}
+}
+
+func (r *room) broadcast(v object) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.tell(v)
+}
+
+func (r *room) loop() {
+	for r.step() {
+	}
+}
+
+func (r *room) step() bool {
+	r.work.Lock()
+	defer r.work.Unlock()
+	r.mu.Lock()
+	if len(r.queue) == 0 || r.gone || r.h.ctx.Err() != nil {
+		r.running = false
+		r.mu.Unlock()
+		return false
+	}
+	a := r.queue[0]
+	r.queue = r.queue[1:]
+	r.busy = true
+	ctx, cancel := context.WithCancelCause(context.Background())
+	defer cancel(nil)
+	defer context.AfterFunc(r.h.ctx, func() { cancel(errShutdown) })()
+	r.cancel = cancel
+	r.mu.Unlock()
+
+	r.spoke, r.calls, r.input, r.output, r.cost = false, map[string]string{}, 0, 0, 0
+	if err := r.serve(ctx, a); err != nil {
+		if ctx.Err() == nil {
+			r.problem(err.Error())
+		}
+		r.broadcast(object{"type": "result", "success": false})
+	}
+	r.mu.Lock()
+	r.cancel = nil
+	r.mu.Unlock()
+	return true
+}
+
+// serve só devolve erro do que falhou antes de o turno começar.
+func (r *room) serve(ctx context.Context, a ask) error {
+	h := r.h
+	setup, done := context.WithTimeout(ctx, 30*time.Second)
+	defer done()
+	if a.compact {
+		var err error
+		if a.cwd, err = h.workdir(r.id, ""); err != nil {
+			return err
+		}
+	}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	if _, err := h.db.ExecContext(setup, `INSERT OR IGNORE INTO chats(id,cwd,session,created,updated,saved) VALUES(?,?,?,?,?,0)`, r.id, a.cwd, uuid(), now, now); err != nil {
+		return err
+	}
+	c, err := h.lookup(setup, r.id)
+	if err != nil {
+		return err
+	}
+	c.op.Lock()
+	defer c.release()
+	if c.busy {
+		return errors.New("conversa ocupada em outra tela")
+	}
+	if c.cwd != a.cwd {
+		// O pi prende a sessão à pasta: pasta nova, sessão nova, com o histórico junto.
+		sid := uuid()
+		if _, err = h.db.ExecContext(setup, `UPDATE chats SET cwd=?,session=?,saved=0 WHERE id=?`, a.cwd, sid, r.id); err != nil {
+			return err
+		}
+		c.stop()
+		c.cwd, c.sid, c.file, c.saved = a.cwd, sid, "", false
+	}
+	mode := c.mode
+	state, err := h.connect(setup, c)
+	if err != nil {
+		return fmt.Errorf("o motor não abriu: %w", err)
+	}
+	fresh := c.revision == nil
+	if a.compact {
+		if fresh {
+			return errors.New("ainda não há conversa para compactar")
+		}
+		long, end := context.WithTimeout(ctx, 5*time.Minute)
+		defer end()
+		if err = c.client.Compact(long); err != nil {
+			return err
+		}
+		if err = h.save(c, ""); err != nil {
+			return err
+		}
+		r.broadcast(object{"type": "notice", "level": "success", "text": "Contexto compactado"})
+		r.broadcast(object{"type": "result", "success": true})
+		return nil
+	}
+	if fresh && mode != "" && mode != "build" {
+		// A sessão nova nasce em "build"; não pode afrouxar o modo escolhido.
+		if _, err = c.client.Prompt(setup, "/ciel modo "+mode, nil); err != nil {
+			return err
+		}
+	}
+	if h.model != "" {
+		a.model = h.model
+	}
+	model, err := choose(setup, c.client, state, a.model)
+	if err != nil {
+		return err
+	}
+	r.mu.Lock()
+	r.model = model
+	r.mu.Unlock()
+	if a.effort != "" {
+		if err = c.client.SetEffort(setup, a.effort); err != nil {
+			return err
+		}
+	}
+	prompt := a.content
+	if fresh {
+		if prompt, err = r.recap(setup, a); err != nil {
+			return err
+		}
+	}
+	h.run(ctx, c, r.translate, a.content, prompt, model)
+	return nil
+}
+
+// choose recusa modelo ausente: trocar em silêncio poderia sair mais caro.
+func choose(ctx context.Context, client *rpc.Client, state session.State, want string) (string, error) {
+	current := ""
+	if state.Model != nil {
+		current = state.Model.Provider + "/" + state.Model.ID
+		if want == "" || want == state.Model.ID || want == current {
+			return current, nil
+		}
+	}
+	if want == "" {
+		return "", errors.New("nenhum modelo configurado no motor")
+	}
+	info, err := client.WebState(ctx)
+	if err != nil {
+		return "", err
+	}
+	i := slices.IndexFunc(info.Models, func(m rpc.Model) bool { return m.ID == want || m.Provider+"/"+m.ID == want })
+	if i < 0 {
+		_, id, _ := strings.Cut(want, "/")
+		if j := slices.IndexFunc(info.Models, func(m rpc.Model) bool { return m.ID == id }); j >= 0 {
+			return "", fmt.Errorf("o modelo %s não existe; você quis dizer %s/%s?", want, info.Models[j].Provider, id)
+		}
+		return "", fmt.Errorf("o modelo %s não existe ou o seu login não libera", want)
+	}
+	m := info.Models[i]
+	return m.Provider + "/" + m.ID, client.SetModel(ctx, m.Provider, m.ID)
+}
+
+// recap junta a conversa anterior quando a sessão do motor começa do zero.
+func (r *room) recap(ctx context.Context, a ask) (string, error) {
+	rows, err := r.h.talks.QueryContext(ctx, `SELECT role,content FROM messages WHERE chatId=? AND role IN ('user','assistant','tester')
+		AND rowid<(SELECT rowid FROM messages WHERE id=?) ORDER BY timestamp,rowid`, r.id, a.id)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	var lines []string
+	for rows.Next() {
+		var role, content string
+		if err = rows.Scan(&role, &content); err != nil {
+			return "", err
+		}
+		lines = append(lines, map[string]string{"user": "Usuário", "assistant": "Assistente", "tester": "Tester"}[role]+": "+content)
+	}
+	if err = rows.Err(); err != nil || len(lines) == 0 {
+		return a.content, err
+	}
+	return "[Contexto da conversa até aqui:\n" + strings.Join(lines, "\n") + "\n]\n\n" + a.content, nil
+}
+
+func (r *room) store(id, role, content, agent string) {
+	if err := r.h.say(id, r.id, role, content, agent); err != nil {
+		log.Print("gravar ", role, ": ", err)
+	}
+}
+
+func (r *room) problem(text string) {
+	r.store(uuid(), "error", text, "")
+	r.broadcast(object{"type": "error", "error": text})
+}
+
+func (r *room) start(b *block) []byte {
+	v := object{"type": b.role + "_start", "id": b.id, "chatId": r.id}
+	if b.role == "assistant" {
+		v["agentName"] = "Ciel · " + r.model
+	}
+	return packet(v)
+}
+
+func (r *room) delta(b *block, text string) []byte {
+	return packet(object{"type": b.role + "_delta", "id": b.id, "text": text, "chatId": r.id})
+}
+
+func (r *room) write(role, text string) {
+	if r.open != nil && r.open.role != role {
+		r.close()
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.open == nil {
+		r.open = &block{id: uuid(), role: role}
+		for p := range r.peers {
+			p.send(r.start(r.open))
+		}
+	}
+	r.open.text += text
+	for p := range r.peers {
+		p.send(r.delta(r.open, text))
+	}
+}
+
+// close grava o bloco, inclusive o que ficou pela metade ao parar.
+func (r *room) close() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	b := r.open
+	if b == nil {
+		return
+	}
+	r.open = nil
+	agent := ""
+	if b.role == "assistant" {
+		agent = "Ciel · " + r.model
+	}
+	r.store(b.id, b.role, b.text, agent)
+	r.tell(object{"type": b.role + "_end", "id": b.id})
+}
+
+func (r *room) translate(t *turn, kind string, v any) error {
+	e, ok := v.(event)
+	if !ok {
+		return nil
+	}
+	text := func(key string) string { s, _ := e[key].(string); return s }
+	switch kind {
+	case "thinking_delta":
+		r.write("thinking", text("delta"))
+	case "text_delta":
+		r.spoke = true
+		r.write("assistant", text("delta"))
+	case "usage":
+		r.close()
+		n := func(key string) int { i, _ := e[key].(int); return i }
+		// A entrada da última chamada é o contexto ocupado; a saída se soma.
+		r.input = n("input") + n("cacheRead") + n("cacheWrite")
+		r.output += n("output")
+		cost, _ := e["costTotal"].(float64)
+		r.cost += cost
+	case "assistant_text":
+		if !r.spoke {
+			r.write("assistant", text("text"))
+		}
+		r.close()
+		r.spoke = false
+	case "tool_start":
+		r.close()
+		input, _ := e["input"].(object)
+		r.toolStart(t.id, text("toolCallId"), text("name"), input)
+	case "tool_end":
+		r.toolEnd(text("toolCallId"), e, t.result)
+		t.result = ""
+	case "approval_request":
+		r.close()
+		name, input := translateTool(text("tool"), t.args)
+		raw := packet(object{"type": "approval_request", "id": e["id"], "tool": name, "input": input, "chatId": r.id})
+		r.mu.Lock()
+		r.waiting = raw
+		for p := range r.peers {
+			p.send(raw)
+		}
+		r.mu.Unlock()
+	case "approval_decision":
+		r.mu.Lock()
+		r.waiting = nil
+		if text("outcome") == "cancel" && text("by") == "none" {
+			r.tell(object{"type": "notice", "level": "info", "text": "A aprovação expirou e a ação foi negada"})
+		}
+		r.mu.Unlock()
+	case "provider_retry":
+		if text("phase") == "start" {
+			r.broadcast(object{"type": "notice", "level": "info", "text": fmt.Sprintf("O provedor falhou; tentativa %v de %v", e["attempt"], e["maxAttempts"])})
+		}
+	case "session_compact":
+		if text("phase") == "end" {
+			r.broadcast(object{"type": "notice", "level": "success", "text": "Contexto compactado"})
+		}
+	case "turn_error":
+		r.close()
+		r.problem(text("error"))
+	case "turn_end":
+		r.close()
+		r.broadcast(object{"type": "result", "success": text("outcome") == "ok", "cost": r.cost, "duration": e["ms"], "inputTokens": r.input, "outputTokens": r.output})
+	}
+	return nil
+}
+
+func (r *room) toolStart(turn, call, name string, input object) {
+	name, input = translateTool(name, input)
+	full, _ := json.Marshal(input)
+	saved, _ := json.Marshal(persisted("", input))
+	id := uuid()
+	r.calls[call] = id
+	// A TUI monta esta mesma linha ao vivo; gravada, ela volta ao reabrir a conversa.
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.store(id, "tool", name+"("+short(string(saved), 100)+")", "")
+	if _, err := r.h.talks.Exec(`INSERT INTO tool_calls(id,turnId,name,input) VALUES(?,?,?,?)`, id, turn, name, string(saved)); err != nil {
+		log.Print("gravar ferramenta: ", err)
+	}
+	r.tell(object{"type": "tool_use", "toolName": name, "toolId": id, "toolInput": json.RawMessage(full)})
+}
+
+func (r *room) toolEnd(call string, e event, output string) {
+	if detail, ok := e["detail"].(string); ok && output == "" {
+		output = detail
+	}
+	if _, err := r.h.talks.Exec(`UPDATE tool_calls SET output=?,isError=?,ms=? WHERE id=?`, persisted("", output), e["isError"], e["ms"], r.calls[call]); err != nil {
+		log.Print("gravar resultado: ", err)
+	}
+}
+
+var toolNames = map[string]string{"read": "Read", "write": "Write", "edit": "Edit", "bash": "Bash", "grep": "Grep", "find": "Glob", "ls": "LS"}
+
+// translateTool troca nomes e campos do pi pelos que as telas conhecem.
+func translateTool(name string, input object) (string, object) {
+	known, ok := toolNames[name]
+	if !ok {
+		return name, input
+	}
+	out := object{}
+	for k, v := range input {
+		out[k] = v
+	}
+	if path, ok := out["path"]; ok && (name == "read" || name == "write" || name == "edit") {
+		out["file_path"] = path
+		delete(out, "path")
+	}
+	if edits, ok := out["edits"].([]any); ok && name == "edit" {
+		// O cartão mostra um antes e um depois; várias trocas entram em sequência.
+		var before, after []string
+		for _, item := range edits {
+			edit, _ := item.(object)
+			before = append(before, fmt.Sprint(edit["oldText"]))
+			after = append(after, fmt.Sprint(edit["newText"]))
+		}
+		out["old_string"], out["new_string"] = strings.Join(before, "\n"), strings.Join(after, "\n")
+		delete(out, "edits")
+	}
+	return known, out
+}
