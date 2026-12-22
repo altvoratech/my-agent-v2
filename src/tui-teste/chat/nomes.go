@@ -8,17 +8,16 @@ import (
 	"time"
 )
 
-// verbs dá nome de gente às ferramentas; os mesmos da TUI atual.
+// verbs dá nome de gente às ferramentas.
 var verbs = map[string]string{
-	"Bash": "$", "Read": "Ler", "Write": "Escrever", "Edit": "Editar", "MultiEdit": "Editar",
-	"Grep": "Buscar", "Glob": "Achar", "LS": "Listar", "WebFetch": "Abrir", "WebSearch": "Pesquisar",
+	"Bash": "$", "MultiEdit": "Edit", "Grep": "Search", "Glob": "Find", "LS": "List", "WebFetch": "Fetch", "WebSearch": "Search web",
 }
 
 // kinds diz como contar cada ferramenta no resumo: singular e plural.
 var kinds = map[string][2]string{
-	"Bash": {"comando", "comandos"}, "Read": {"leitura", "leituras"},
-	"Write": {"arquivo escrito", "arquivos escritos"}, "Edit": {"edição", "edições"}, "MultiEdit": {"edição", "edições"},
-	"Grep": {"busca", "buscas"}, "Glob": {"busca", "buscas"}, "LS": {"busca", "buscas"},
+	"Bash": {"command", "commands"}, "Read": {"read", "reads"},
+	"Write": {"file written", "files written"}, "Edit": {"edit", "edits"}, "MultiEdit": {"edit", "edits"},
+	"Grep": {"search", "searches"}, "Glob": {"search", "searches"}, "LS": {"search", "searches"},
 }
 
 // tool monta a ferramenta com o nome curto: verbo, alvo e detalhe.
@@ -48,12 +47,12 @@ func (c *Client) tool(name string, in map[string]any) *Tool {
 		from, _ := in["offset"].(float64)
 		limit, _ := in["limit"].(float64)
 		if from = max(from, 1); limit > 0 {
-			t.Meta = fmt.Sprintf("linhas %.0f a %.0f", from, from+limit-1)
+			t.Meta = fmt.Sprintf("lines %.0f–%.0f", from, from+limit-1)
 		} else if from > 1 {
-			t.Meta = fmt.Sprintf("desde a linha %.0f", from)
+			t.Meta = fmt.Sprintf("from line %.0f", from)
 		}
 	case "Write":
-		t.Meta = count(size("content"), "linha", "linhas")
+		t.Meta = count(size("content"), "line", "lines")
 	case "Edit":
 		t.Meta = fmt.Sprintf("+%d −%d", size("new_string"), size("old_string"))
 	}
@@ -66,13 +65,13 @@ func (t *Tool) Trouble() string {
 	case t.OK || t.Running:
 		return ""
 	case t.Stopped:
-		return "interrompida"
-	case strings.HasPrefix(t.Error, "Você negou"):
-		return "negada"
-	case strings.HasPrefix(t.Error, "Bloqueado"):
-		return "bloqueada"
+		return "stopped"
+	case t.Denied == "user":
+		return "denied"
+	case t.Denied == "policy":
+		return "blocked"
 	}
-	return "falhou"
+	return "failed"
 }
 
 // Info é o que vem depois do alvo: detalhe, tempo e problema.
@@ -90,7 +89,7 @@ func (t *Tool) Info() string {
 	return strings.Join(parts, " · ")
 }
 
-// Line resume a ferramenta em uma linha: + Ler README.md · 3.7s
+// Line resume a ferramenta em uma linha: + Read README.md · 3.7s
 func (t *Tool) Line() string {
 	mark := "+"
 	if t.Running {
@@ -109,7 +108,7 @@ func (t *Tool) Line() string {
 	return line
 }
 
-// Summary conta o que o modelo fez em uma linha: 2 comandos · 1 leitura · 1 falhou
+// Summary conta o que o modelo fez em uma linha: 2 commands · 1 read · 1 failed
 func Summary(list []Message) string {
 	order, n, names := []string{}, map[string]int{}, map[string][2]string{}
 	add := func(name [2]string) {
@@ -122,12 +121,12 @@ func Summary(list []Message) string {
 	bad := map[string]int{}
 	for _, m := range list {
 		if m.Tool == nil {
-			add([2]string{"raciocínio", "raciocínios"})
+			add([2]string{"thought", "thoughts"})
 			continue
 		}
 		name, ok := kinds[m.Tool.Name]
 		if !ok {
-			name = [2]string{"uso de " + m.Tool.Name, "usos de " + m.Tool.Name}
+			name = [2]string{"use of " + m.Tool.Name, "uses of " + m.Tool.Name}
 		}
 		add(name)
 		if w := m.Tool.Trouble(); w != "" {
@@ -138,9 +137,9 @@ func Summary(list []Message) string {
 	for _, k := range order {
 		parts = append(parts, count(n[k], names[k][0], names[k][1]))
 	}
-	for _, w := range [][2]string{{"falhou", "falharam"}, {"bloqueada", "bloqueadas"}, {"negada", "negadas"}, {"interrompida", "interrompidas"}} {
-		if bad[w[0]] > 0 {
-			parts = append(parts, count(bad[w[0]], w[0], w[1]))
+	for _, w := range []string{"failed", "blocked", "denied", "stopped"} {
+		if bad[w] > 0 {
+			parts = append(parts, count(bad[w], w, w))
 		}
 	}
 	return strings.Join(parts, " · ")
@@ -157,30 +156,44 @@ func Duration(d time.Duration) string {
 	if d < time.Minute {
 		return fmt.Sprintf("%.1fs", d.Seconds())
 	}
-	return fmt.Sprintf("%dmin %ds", int(d.Minutes()), int(d.Seconds())%60)
+	return fmt.Sprintf("%dm %ds", int(d.Minutes()), int(d.Seconds())%60)
 }
 
 // Show separa um pedido para a janela de aprovação: o que é, onde, o código e o resto.
 // Nada é cortado: quem aprova precisa poder ler tudo.
-type Show struct{ Title, Head, Lang, Code, Rest string }
+type Show struct {
+	Kind                          Kind
+	Title, Head, Lang, Code, Rest string
+}
+
+// Kind diz o tipo da ação; a tela escolhe cor e ícone por ele, e não pelo título.
+type Kind int
+
+const (
+	Other Kind = iota
+	Run
+	Read
+	Write
+	Edit
+)
 
 func (a Action) Show() Show {
-	out := Show{Title: "Usar " + a.Tool, Head: target(a.Input)}
+	out := Show{Title: "Use " + a.Tool, Head: target(a.Input)}
 	used := []string{"file_path", "path"}
 	text := func(k string) string { v, _ := a.Input[k].(string); return v }
 	switch a.Tool {
 	case "Bash":
-		out.Title, out.Head, out.Lang, out.Code = "Executar comando", "", "bash", text("command")
+		out.Kind, out.Title, out.Head, out.Lang, out.Code = Run, "Run command", "", "bash", text("command")
 		used = []string{"command"}
 	case "Write":
-		out.Title, out.Lang, out.Code = "Escrever arquivo", Visible(out.Head), text("content")
+		out.Kind, out.Title, out.Lang, out.Code = Write, "Write file", Visible(out.Head), text("content")
 		used = append(used, "content")
 	case "Edit":
-		out.Title, out.Lang = "Editar arquivo", "diff"
+		out.Kind, out.Title, out.Lang = Edit, "Edit file", "diff"
 		out.Code = "- " + strings.ReplaceAll(text("old_string"), "\n", "\n- ") + "\n+ " + strings.ReplaceAll(text("new_string"), "\n", "\n+ ")
 		used = append(used, "old_string", "new_string")
 	case "Read":
-		out.Title = "Ler arquivo"
+		out.Kind, out.Title = Read, "Read file"
 	default:
 		used = nil
 		out.Head = ""

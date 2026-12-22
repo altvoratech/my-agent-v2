@@ -204,7 +204,7 @@ func TestAlways(t *testing.T) {
 	if s.Approval != nil {
 		t.Error("o modelo seguiu: o pedido não vale mais")
 	}
-	c.Enter(s, "/revogar")
+	c.Enter(s, "/revoke")
 	ask(`{"type":"approval_request","id":"5","tool":"Bash","input":{"command":"pwd"}}`)
 	if !s.Approval.Open() {
 		t.Fatal("permissão revogada ainda ativa")
@@ -259,7 +259,7 @@ func TestTesterAndPlan(t *testing.T) {
 	} {
 		c.Apply(s, []byte(raw))
 	}
-	if len(s.Messages) != 5 || s.Messages[2].Role != "tester_command" || s.Messages[3].Text != "pwd" || s.Messages[4].ID != "a" || s.Messages[1].Plan[0].Status != "completed" || s.Doing() == "trabalhando" {
+	if len(s.Messages) != 5 || s.Messages[2].Role != "tester_command" || s.Messages[3].Text != "pwd" || s.Messages[4].ID != "a" || s.Messages[1].Plan[0].Status != "completed" || s.Doing() == "working" {
 		t.Fatalf("histórico: %+v", s.Messages)
 	}
 }
@@ -269,11 +269,11 @@ func TestShow(t *testing.T) {
 		in   Action
 		want Show
 	}{
-		{Action{"", "Bash", map[string]any{"command": "ls\n\x1b[2Kpwd", "timeout": 5}}, Show{"Executar comando", "", "bash", "ls\n␛[2Kpwd", "timeout: 5"}},
-		{Action{"", "Read", map[string]any{"file_path": "/a.txt"}}, Show{"Ler arquivo", "/a.txt", "", "", ""}},
-		{Action{"", "Write", map[string]any{"file_path": "a.go", "content": "um\ndois"}}, Show{"Escrever arquivo", "a.go", "a.go", "um\ndois", ""}},
-		{Action{"", "Edit", map[string]any{"file_path": "a.go", "old_string": "a\nb", "new_string": "c"}}, Show{"Editar arquivo", "a.go", "diff", "- a\n- b\n+ c", ""}},
-		{Action{"", "novo", map[string]any{"path": "x", "n": 1}}, Show{"Usar novo", "", "", "", "n: 1\npath: x"}},
+		{Action{"", "Bash", map[string]any{"command": "ls\n\x1b[2Kpwd", "timeout": 5}}, Show{Kind: Run, Title: "Run command", Lang: "bash", Code: "ls\n␛[2Kpwd", Rest: "timeout: 5"}},
+		{Action{"", "Read", map[string]any{"file_path": "/a.txt"}}, Show{Kind: Read, Title: "Read file", Head: "/a.txt"}},
+		{Action{"", "Write", map[string]any{"file_path": "a.go", "content": "um\ndois"}}, Show{Kind: Write, Title: "Write file", Head: "a.go", Lang: "a.go", Code: "um\ndois"}},
+		{Action{"", "Edit", map[string]any{"file_path": "a.go", "old_string": "a\nb", "new_string": "c"}}, Show{Kind: Edit, Title: "Edit file", Head: "a.go", Lang: "diff", Code: "- a\n- b\n+ c"}},
+		{Action{"", "novo", map[string]any{"path": "x", "n": 1}}, Show{Kind: Other, Title: "Use novo", Rest: "n: 1\npath: x"}},
 	} {
 		if got := x.in.Show(); got != x.want {
 			t.Errorf("%+v, esperado %+v", got, x.want)

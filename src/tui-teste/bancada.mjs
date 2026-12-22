@@ -55,13 +55,13 @@ await new Promise(r => m.listen(0, "127.0.0.1", r));
 const S = mkdtempSync(join(tmpdir(), "tui-teste-")), P = `${S}/perfil`, D = `${S}/projeto`; for (const d of [P, D, `${S}/casa`, `${S}/tmp`]) mkdirSync(d);
 writeFileSync(`${D}/a.txt`, "oi do arquivo\n");
 const nomes = ["Aurora", "Brisa", "Cometa", "Duna", "Eclipse", "Farol", "Granito", "Horizonte"]; // só para encher o seletor
-const outros = Object.fromEntries(["ficticia", "imaginaria", "inventada"].map(p => [p, { baseUrl: `http://127.0.0.1:${m.address().port}/v1`, apiKey: "x", api: "openai-completions", models: nomes.map((n, i) => ({ id: `${n.toLowerCase()}-${i + 1}`, name: `${n} ${i + 1}` })) }]));
-writeFileSync(`${P}/models.json`, JSON.stringify({ providers: { ...outros, falso: { baseUrl: `http://127.0.0.1:${m.address().port}/v1`, apiKey: "x", api: "openai-completions", models: [{ id: "bancada", cost: { input: 100, output: 100, cacheRead: 0, cacheWrite: 0 } }, { id: "outro" }] } } }));
+const outros = Object.fromEntries(["ficticia", "imaginaria", "inventada"].map(p => [p, { baseUrl: `http://127.0.0.1:${m.address().port}/v1`, apiKey: "x", api: "openai-completions", models: nomes.map((n, i) => ({ id: `${n.toLowerCase()}-${i + 1}`, name: `${n} ${i + 1}`, reasoning: i % 2 === 0 })) }]));
+writeFileSync(`${P}/models.json`, JSON.stringify({ providers: { ...outros, falso: { baseUrl: `http://127.0.0.1:${m.address().port}/v1`, apiKey: "x", api: "openai-completions", models: [{ id: "bancada", reasoning: true, thinkingLevelMap: { off: null, xhigh: "x" }, cost: { input: 100, output: 100, cacheRead: 0, cacheWrite: 0 } }, { id: "outro" }] } } }));
 writeFileSync(`${P}/settings.json`, JSON.stringify({ defaultProvider: "falso", defaultModel: "bancada" }));
 const s = spawn(join(AQUI, "../my-agent-server/bin/my-agent-server"), ["-port", "0"], { cwd: D, env: { PATH: process.env.PATH, HOME: `${S}/casa`, TMPDIR: `${S}/tmp`, CIEL_DIR: process.env.CIEL_DIR ?? join(homedir(), "projetos/ciel"), MY_AGENT_DIR: P, PI_OFFLINE: "1" }, stdio: ["ignore", "pipe", "ignore"] });
 process.on("SIGINT", () => {}); // a tela trata o Ctrl+C; a limpeza vem depois
 process.on("SIGHUP", () => tela?.kill("SIGHUP")); // janela fechada: encerra a tela e limpa
 const url = await new Promise((ok, mau) => { s.stdout.once("data", d => ok(String(d).trim())); s.once("exit", () => mau(new Error("o servidor não subiu"))); });
 console.log("Modelo falso. Tente: markdown | longo | leia | comando | escreva fora | /"); await new Promise(r => setTimeout(r, 900));
-const codigo = await abre(["-url", url, "-modelo", "falso/bancada"], D);
+const codigo = await abre(["-url", url, "-model", "falso/bancada"], D);
 s.kill("SIGTERM"); await new Promise(r => s.exitCode === null && s.signalCode === null ? s.on("exit", r) : r()); for (const x of [m, falso]) { x.close(); x.closeAllConnections(); } rmSync(S, { recursive: true, force: true }); process.exit(codigo ?? 0);

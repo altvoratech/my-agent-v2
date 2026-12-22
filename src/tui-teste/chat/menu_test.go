@@ -3,7 +3,7 @@ package chat
 import "testing"
 
 func TestMenu(t *testing.T) {
-	c := &Client{models: []Item{{Value: "openai/gpt"}, {Value: "anthropic/opus"}, {Value: "anthropic/sonnet"}}}
+	c := &Client{models: []Model{{Value: "openai/gpt", Provider: "openai"}, {Value: "anthropic/opus", Provider: "anthropic"}, {Value: "anthropic/sonnet", Provider: "anthropic"}}}
 	s := &State{}
 	on := func(text string) string {
 		for _, it := range c.Menu(s, text, 8) {
@@ -29,7 +29,7 @@ func TestMenu(t *testing.T) {
 	if c.Enter(s, "anth"); c.Model != "anthropic/sonnet" || s.Picking {
 		t.Errorf("modelo %q", c.Model)
 	}
-	s.Picking, c.models = true, []Item{{Value: "a/1", Group: "a"}, {Value: "b/1", Group: "b"}, {Value: "a/2", Group: "a"}}
+	s.Picking, c.models = true, []Model{{Value: "a/1", Provider: "a"}, {Value: "b/1", Provider: "b"}, {Value: "a/2", Provider: "a"}}
 	c.Model = "a/2"
 	if rows := c.Menu(s, "", 8); rows[0].Header != "a" || rows[1].Header != "" || !rows[1].Current || rows[2].Header != "b" {
 		t.Errorf("grupos juntos, com título na primeira linha: %+v", rows)

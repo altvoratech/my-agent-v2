@@ -164,7 +164,7 @@ func (b *reviewBox) hit(id, face string, x, y int) {
 func (m *model) request(width int) []string {
 	r := m.review
 	if r.confirm {
-		text := "Liberar nesta conversa: " + chat.Visible(strings.Join(r.tools, ", ")) + ".\nVale também para outros argumentos. A política pode pedir nova confirmação. Use /revogar para cancelar."
+		text := "Allow for this conversation: " + chat.Visible(strings.Join(r.tools, ", ")) + ".\nThis also covers other arguments. The policy may still ask again. Use /revoke to undo."
 		return strings.Split(white.Width(width).Render(text), "\n")
 	}
 	v := r.items[r.at]
@@ -184,15 +184,15 @@ func (m *model) request(width int) []string {
 func (r review) row(i, width int) string {
 	v := r.items[i]
 	name, style := v.Title, white
-	switch name {
-	case "Executar comando":
-		name, style = "$ Executar", accent
-	case "Ler arquivo":
-		name, style = "R Ler", blue
-	case "Editar arquivo":
-		name, style = "± Editar", lipgloss.NewStyle().Foreground(lipgloss.Color("#c4b5fd"))
-	case "Escrever arquivo":
-		name, style = "W Escrever", lipgloss.NewStyle().Foreground(lipgloss.Color("#fdba74"))
+	switch v.Kind {
+	case chat.Run:
+		name, style = "$ Run", accent
+	case chat.Read:
+		name, style = "R Read", blue
+	case chat.Edit:
+		name, style = "± Edit", lipgloss.NewStyle().Foreground(lipgloss.Color("#c4b5fd"))
+	case chat.Write:
+		name, style = "W Write", lipgloss.NewStyle().Foreground(lipgloss.Color("#fdba74"))
 	}
 	target := v.Head
 	if target == "" {
@@ -217,7 +217,7 @@ func (m *model) reviewLayout() reviewBox {
 	a, r := m.state.Approval, m.review
 	var b reviewBox
 	if m.width < 32 || m.height < 11 || len(r.items) == 0 {
-		b.text = ansi.Truncate("Amplie a tela · Esc para parar", max(1, m.width), "…")
+		b.text = ansi.Truncate("Enlarge the terminal · Esc to stop", max(1, m.width), "…")
 		return b
 	}
 	w := m.width - 4
@@ -227,17 +227,17 @@ func (m *model) reviewLayout() reviewBox {
 	n := len(r.items)
 	title := r.items[r.at].Title
 	if n > 1 {
-		title = fmt.Sprintf("Aprovação · %d/%d · %s", r.at+1, n, title)
+		title = fmt.Sprintf("Approval · %d/%d · %s", r.at+1, n, title)
 	}
 	if r.confirm {
-		title = "Liberar ferramentas na conversa?"
+		title = "Allow tools for this conversation?"
 	}
 	if m.locked() {
-		title = "Aguarde · " + title
+		title = "Wait · " + title
 	}
 	lines := []string{accent.Bold(true).Render(ansi.Truncate(chat.Visible(title), w, "…"))}
 	if a.Risk {
-		lines = append(lines, red.Render(ansi.Truncate("! Ação 1 · confirmação obrigatória", w, "…")))
+		lines = append(lines, red.Render(ansi.Truncate("! Action 1 · confirmation required", w, "…")))
 	}
 	type choice struct {
 		key, label string
@@ -246,33 +246,33 @@ func (m *model) reviewLayout() reviewBox {
 	opts := []choice{}
 	switch {
 	case a.Sent:
-		opts = append(opts, choice{"", "enviando…", dim})
+		opts = append(opts, choice{"", "sending…", dim})
 	case r.confirm:
-		opts = append(opts, choice{"enter", "Enter liberar", accent}, choice{"back", "⌫ voltar", white})
+		opts = append(opts, choice{"enter", "Enter Allow", accent}, choice{"back", "⌫ Back", white})
 	case r.changed:
 		k := r.count()
-		opts = append(opts, choice{"enter", fmt.Sprintf("Enter: %d sim · %d não", k, n-k), green})
+		opts = append(opts, choice{"enter", fmt.Sprintf("Enter: %d yes · %d no", k, n-k), green})
 	default:
-		label := "y permitir"
+		label := "y Allow"
 		if n > 1 {
-			label = fmt.Sprintf("y permitir %d", n)
+			label = fmt.Sprintf("y Allow %d actions", n)
 		}
 		opts = append(opts, choice{"y", label, green})
 		if !a.Risk {
-			opts = append(opts, choice{"a", "a conversa…", accent})
+			opts = append(opts, choice{"a", "a Always allow…", accent})
 		}
 		if n > 1 {
-			opts = append(opts, choice{"u", "u uma a uma", blue})
+			opts = append(opts, choice{"u", "u One by one", blue})
 		}
 	}
 	if !a.Sent {
-		no := "n negar"
+		no := "n Deny"
 		if n > 1 {
-			no += " todas"
+			no += " all"
 		}
 		opts = append(opts, choice{"n", no, red})
 	}
-	opts = append(opts, choice{"esc", "Esc parar", white})
+	opts = append(opts, choice{"esc", "Esc Stop", white})
 	buttons := []string{""}
 	for _, o := range opts {
 		face := o.style.Background(lipgloss.Color("#2f3340")).Render(" " + o.label + " ")
@@ -331,11 +331,11 @@ func (m *model) reviewLayout() reviewBox {
 		}
 		lines = append(lines, line)
 	}
-	hint := "↑↓ detalhes · PgUp/PgDn"
+	hint := "↑↓ details · PgUp/PgDn"
 	if !r.details && !r.confirm {
-		hint = "↑↓ lista · Espaço marcar · Tab detalhes"
+		hint = "↑↓ list · Space select · Tab details"
 	} else if n > 1 && !r.confirm {
-		hint = "↑↓ detalhes · Tab lista"
+		hint = "↑↓ details · Tab list"
 	}
 	if b.limit > 0 {
 		hint = fmt.Sprintf("%d–%d/%d · ", start+1, start+b.page, len(body)) + hint
@@ -355,6 +355,6 @@ func (m *model) reviewLayout() reviewBox {
 
 func (m *model) approve() *lipgloss.Compositor {
 	b := m.reviewLayout()
-	window := lipgloss.NewLayer(b.text).ID("janela").Z(1).X(max(0, (m.width-lipgloss.Width(b.text))/2)).Y(max(0, (m.height-lipgloss.Height(b.text))/2)).AddLayers(b.buttons...)
+	window := lipgloss.NewLayer(b.text).ID("window").Z(1).X(max(0, (m.width-lipgloss.Width(b.text))/2)).Y(max(0, (m.height-lipgloss.Height(b.text))/2)).AddLayers(b.buttons...)
 	return lipgloss.NewCompositor(lipgloss.NewLayer(faded.Render(ansi.Strip(m.page()))), window)
 }

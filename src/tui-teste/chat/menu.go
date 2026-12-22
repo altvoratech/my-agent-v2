@@ -15,47 +15,102 @@ type Item struct {
 }
 
 var commands = []Item{
-	{Value: "/new", Hint: "começar outra conversa"},
-	{Value: "/model", Hint: "trocar modelo"},
-	{Value: "/effort", Hint: "raciocínio: baixo a máximo"},
-	{Value: "/compact", Hint: "compactar contexto"},
-	{Value: "/test", Hint: "rodar tester"},
-	{Value: "/digest", Hint: "salvar resumo em HTML"},
-	{Value: "/tools", Hint: "mostrar/ocultar resultados (Ctrl+O)"},
-	{Value: "/revogar", Hint: "revogar permissões desta conversa"},
-	{Value: "/exit", Hint: "fechar"},
+	{Value: "/new", Hint: "start another conversation"},
+	{Value: "/model", Hint: "switch model"},
+	{Value: "/thinking", Label: "/effort", Hint: "set the thinking level"},
+	{Value: "/compact", Hint: "compact the context"},
+	{Value: "/test", Hint: "run the Tester"},
+	{Value: "/digest", Hint: "save an HTML summary"},
+	{Value: "/tools", Hint: "show or hide results (Ctrl+O)"},
+	{Value: "/revoke", Hint: "revoke permissions of this conversation"},
+	{Value: "/exit", Hint: "close"},
 }
 
-// efforts são os níveis de raciocínio, com os mesmos nomes da TUI atual.
-var efforts = []Item{{Value: "low", Label: "Baixo"}, {Value: "medium", Label: "Médio"}, {Value: "high", Label: "Alto"}, {Value: "xhigh", Label: "Máximo"}}
+// Model é um modelo como o servidor descreve. A tela não tem lista própria de modelos nem de níveis.
+type Model struct {
+	Value, Provider, ID, Label, Billing string
+	Thinking                            []string
+	Context                             int
+}
 
-// Label é o nome do modelo em uso; Provider, de onde ele vem; Reasoning, o nível de raciocínio.
-func (c *Client) Label() string {
-	for _, it := range c.models {
-		if it.Value == c.Model && it.Label != "" {
-			return it.Label
+func (m Model) name() string {
+	if m.Label != "" {
+		return m.Label
+	}
+	return m.Value
+}
+
+// thinks diz se há nível para escolher; só "off" quer dizer que o modelo não raciocina.
+func (m Model) thinks() bool {
+	return len(m.Thinking) > 1 || len(m.Thinking) == 1 && m.Thinking[0] != "off"
+}
+
+func (m Model) item() Item {
+	it := Item{Value: m.Value, Label: m.name(), Group: m.Provider}
+	if m.Billing == "per_token" {
+		it.Group += " · billed per token"
+	}
+	var hint []string
+	if m.ID != "" && m.ID != it.Label {
+		hint = append(hint, m.ID)
+	}
+	if m.Context > 0 {
+		hint = append(hint, fmt.Sprintf("%dk", m.Context/1000))
+	}
+	it.Hint = strings.Join(hint, " · ")
+	return it
+}
+
+// current é o modelo em uso.
+func (c *Client) current() Model {
+	for _, m := range c.models {
+		if m.Value == c.Model {
+			return m
 		}
 	}
-	return c.Model
+	return Model{Value: c.Model}
 }
+
+// Label é o nome do modelo em uso; Provider, de onde ele vem; Thinking, o nível de raciocínio,
+// vazio quando o modelo não raciocina.
+func (c *Client) Label() string { return c.current().name() }
 
 func (c *Client) Provider() string {
 	name, _, _ := strings.Cut(c.Model, "/")
 	return name
 }
 
-func (c *Client) Reasoning() string {
-	for _, it := range efforts {
-		if it.Value == c.Effort {
-			return "raciocínio " + strings.ToLower(it.Label)
+func (c *Client) Thinking() string {
+	if !c.current().thinks() {
+		return ""
+	}
+	return "Thinking: " + ThinkingLabel(c.Effort)
+}
+
+// levels são os níveis que o modelo em uso aceita.
+func (c *Client) levels() []Item {
+	out := []Item{{Label: ThinkingLabel("")}}
+	for _, level := range c.current().Thinking {
+		if level != "" {
+			out = append(out, Item{Value: level, Label: ThinkingLabel(level)})
 		}
 	}
-	return "raciocínio padrão"
+	return out
+}
+
+// setEffort nunca deixa um nível que o modelo não aceita; devolve o aviso quando troca.
+func (c *Client) setEffort(level string) string {
+	m := c.current()
+	if c.Effort = level; level == "" || slices.Contains(m.Thinking, level) {
+		return ""
+	}
+	c.Effort = ""
+	return m.name() + " does not support " + ThinkingLabel(level) + " thinking; using Default"
 }
 
 // chosen é o valor em uso no seletor aberto.
 func (c *Client) chosen(s *State) string {
-	if s.Picker == "effort" {
+	if s.Picker == "thinking" {
 		return c.Effort
 	}
 	return c.Model
@@ -114,10 +169,13 @@ func (c *Client) Enter(s *State, text string) (clear, quit bool) {
 // Choose é o Enter ou o clique em uma linha do menu ou do seletor.
 func (c *Client) Choose(s *State, value string) (clear, quit bool) {
 	if s.Picking {
-		if s.Picking = false; s.Picker == "effort" {
+		if s.Picking = false; s.Picker == "thinking" {
 			c.Effort = value
 		} else {
 			c.Model = value
+			if warn := c.setEffort(c.Effort); warn != "" {
+				s.note(warn)
+			}
 		}
 		return true, false
 	}
@@ -146,15 +204,19 @@ func (c *Client) run(s *State, text string) (clear, quit bool) {
 	case "/tools":
 		s.ToggleTools()
 		return true, false
-	case "/revogar":
+	case "/revoke":
 		s.permissionEpoch++
 		s.always = nil
-		s.note("Permissões da conversa revogadas")
+		s.note("Permissions of this conversation revoked")
 		return true, false
-	case "/model", "/effort":
+	case "/model", "/thinking", "/effort": // "/effort" é o nome antigo
+		if name != "/model" && !c.current().thinks() {
+			s.note("This model has no thinking levels")
+			return true, false
+		}
 		s.Picking, s.Picker, s.at, s.atText = true, "", 0, ""
-		if name == "/effort" {
-			s.Picker = "effort"
+		if name != "/model" {
+			s.Picker = "thinking"
 		}
 		for i, it := range c.matches(s, "") { // abre no modelo em uso
 			if it.Value == c.chosen(s) {
@@ -167,7 +229,7 @@ func (c *Client) run(s *State, text string) (clear, quit bool) {
 		return false, false
 	}
 	if s.Busy {
-		s.note("Espere terminar ou aperte Esc duas vezes antes de " + name)
+		s.note("Wait for it to finish or press Esc twice before " + name)
 		return false, false
 	}
 	switch name {
@@ -190,12 +252,12 @@ func (c *Client) run(s *State, text string) (clear, quit bool) {
 			err := call(c.ctx, "POST", url, &out)
 			return func(s *State) {
 				if s.check(err) {
-					s.note("Digest salvo em " + out.File)
+					s.note("Digest saved to " + out.File)
 				}
 			}
 		})
 	default:
-		s.note("Comando desconhecido: " + name)
+		s.note("Unknown command: " + name)
 	}
 	return true, false
 }
@@ -223,11 +285,15 @@ func NameWidth(rows []Item) int {
 
 func (c *Client) matches(s *State, text string) []Item {
 	text = strings.ToLower(text)
-	if s.Picking && s.Picker == "effort" {
-		return filter(efforts, text)
+	if s.Picking && s.Picker == "thinking" {
+		return filter(c.levels(), text)
 	}
 	if s.Picking {
-		return grouped(filter(c.models, text))
+		items := []Item{}
+		for _, m := range c.models {
+			items = append(items, m.item())
+		}
+		return grouped(filter(items, text))
 	}
 	if !strings.HasPrefix(text, "/") || strings.ContainsAny(text, " \n") {
 		return nil

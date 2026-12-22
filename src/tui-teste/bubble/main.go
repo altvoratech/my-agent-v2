@@ -267,7 +267,7 @@ func (m model) after(clear, quit bool) (tea.Model, tea.Cmd) {
 func (m model) click(x, y int) (tea.Model, tea.Cmd) {
 	if m.state.Picking {
 		switch id := m.compose().Hit(x, y).ID(); id {
-		case "janela":
+		case "window":
 		case "": // fora da janela
 			m.state.Picking = false
 		default:
@@ -409,15 +409,15 @@ func (m *model) step(x chat.Message, left int, put func(string, string)) {
 		text := strings.Split(dim.Italic(true).Width(room-2).Render(strings.TrimSpace(x.Text)), "\n")
 		switch {
 		case x.Live: // enquanto pensa, só o fim
-			put(pad.Render(accent.Render("~")+dim.Render(" pensando")), "")
+			put(pad.Render(accent.Render("~")+dim.Render(" thinking")), "")
 			if strings.TrimSpace(x.Text) != "" {
 				put(inside.Render(strings.Join(text[max(0, len(text)-3):], "\n")), "")
 			}
 		case m.state.Opened(x.ID):
-			put(pad.Render(dim.Render("− raciocínio")), x.ID)
+			put(pad.Render(dim.Render("− thought")), x.ID)
 			put(inside.Render(strings.Join(text, "\n")), "")
 		default:
-			put(pad.Render(dim.Render("+ raciocínio")), x.ID)
+			put(pad.Render(dim.Render("+ thought")), x.ID)
 		}
 		return
 	}
@@ -463,19 +463,22 @@ func (m *model) footer() string {
 	if len(rows) > 0 {
 		parts = append(parts, card.BorderForeground(lipgloss.Color("#555555")).Width(m.width).Render(strings.Join(rows, "\n")))
 	}
-	info := white.Background(field).Bold(true).Render(m.chat.Label()) + dim.Background(field).Render(" "+m.chat.Provider()+" · ") + accent.Background(field).Render(m.chat.Reasoning())
+	info := white.Background(field).Bold(true).Render(m.chat.Label()) + dim.Background(field).Render(" "+m.chat.Provider())
+	if level := m.chat.Thinking(); level != "" {
+		info += dim.Background(field).Render(" · ") + accent.Background(field).Render(level)
+	}
 	box := user.Background(field).BorderBackground(field).Padding(0, 1).Width(m.width)
 	inside := m.input.View() + "\n\n" + xansi.Truncate(info, m.width-3, "…")
 	if m.height >= 20 {
 		inside = "\n" + inside
 	}
-	status := dim.Render("/ comandos · Ctrl+O abre tudo")
+	status := dim.Render("/ commands · Ctrl+O expand all")
 	if m.state.Busy {
-		stop := dim.Render(" · Esc para parar")
+		stop := dim.Render(" · Esc to stop")
 		if time.Since(m.esc) < again {
-			stop = accent.Render(" · Esc de novo para parar")
+			stop = accent.Render(" · Esc again to stop")
 		} else if time.Since(m.state.Held) < again {
-			stop = accent.Render(" · espere terminar ou Esc para parar")
+			stop = accent.Render(" · wait for it to finish or Esc to stop")
 		}
 		status = accent.Render(m.spin.View()+" "+m.state.Doing()) + dim.Render(fmt.Sprintf(" %.0fs", time.Since(m.state.Started).Seconds())) + stop
 	}
@@ -488,7 +491,7 @@ func (m *model) footer() string {
 	}
 	gap := max(1, m.width-2-lipgloss.Width(status)-lipgloss.Width(right))
 	if allowed := m.state.Permissions(); len(allowed) > 0 {
-		parts = append(parts, accent.Render(xansi.Truncate("  /revogar · liberado: "+strings.Join(allowed, ", "), m.width, "…")))
+		parts = append(parts, accent.Render(xansi.Truncate("  /revoke · allowed: "+strings.Join(allowed, ", "), m.width, "…")))
 	}
 	return strings.Join(append(parts, box.Render(inside), "  "+xansi.Truncate(status, m.width-2, "…")+strings.Repeat(" ", gap)+right), "\n")
 }
@@ -498,7 +501,7 @@ func (m *model) page() string { return m.header() + "\n" + m.view.View() + "\n" 
 // compose põe a janela do seletor por cima da conversa, que fica apagada.
 func (m *model) compose() *lipgloss.Compositor {
 	inner := min(64, m.width-4) - 4
-	lines := []string{accent.Bold(true).Render(map[string]string{"": "Modelo", "effort": "Raciocínio"}[m.state.Picker]), "", dim.Render("filtrar: ") + m.filter.View(), ""}
+	lines := []string{accent.Bold(true).Render(map[string]string{"": "Models", "thinking": "Thinking"}[m.state.Picker]), "", dim.Render("Filter: ") + m.filter.View(), ""}
 	rows := []*lipgloss.Layer{}
 	for _, it := range m.menu() {
 		if it.Header != "" {
@@ -516,11 +519,11 @@ func (m *model) compose() *lipgloss.Compositor {
 		lines = append(lines, row)
 	}
 	if len(rows) == 0 {
-		lines = append(lines, dim.Render("nada com esse nome"))
+		lines = append(lines, dim.Render("no matches"))
 	}
-	lines = append(lines, "", dim.Render(xansi.Truncate(m.chat.Position(&m.state, m.query())+" · ↑↓ ou clique · Enter escolhe · Esc fecha", inner, "…")))
+	lines = append(lines, "", dim.Render(xansi.Truncate(m.chat.Position(&m.state, m.query())+" · ↑↓ or click · Enter select · Esc close", inner, "…")))
 	box := card.Width(inner + 4).Render(strings.Join(lines, "\n"))
-	window := lipgloss.NewLayer(box).ID("janela").Z(1).X((m.width - lipgloss.Width(box)) / 2).Y(max(0, (m.height-lipgloss.Height(box))/2)).AddLayers(rows...)
+	window := lipgloss.NewLayer(box).ID("window").Z(1).X((m.width - lipgloss.Width(box)) / 2).Y(max(0, (m.height-lipgloss.Height(box))/2)).AddLayers(rows...)
 	return lipgloss.NewCompositor(lipgloss.NewLayer(faded.Render(xansi.Strip(m.page()))), window)
 }
 
@@ -546,7 +549,7 @@ func main() {
 	}
 	defer c.Close()
 	in := textarea.New()
-	in.Prompt, in.ShowLineNumbers, in.Placeholder = "", false, "mensagem · Ctrl+J pula linha"
+	in.Prompt, in.ShowLineNumbers, in.Placeholder = "", false, "Message · Ctrl+J for a new line"
 	look := in.Styles()
 	plain := lipgloss.NewStyle().Background(field)
 	look.Focused.Base, look.Focused.Text, look.Focused.CursorLine, look.Focused.EndOfBuffer, look.Focused.Prompt = plain, plain, plain, plain, plain
@@ -556,7 +559,7 @@ func main() {
 	in.KeyMap.InsertNewline.SetKeys("ctrl+j", "alt+enter", "shift+enter")
 	in.Focus()
 	filter := textinput.New()
-	filter.Prompt, filter.Placeholder = "", "nome ou provedor"
+	filter.Prompt, filter.Placeholder = "", "name or provider"
 	// Mouse andando não muda nada nesta tela; sem isto, cada passo a redesenharia.
 	still := tea.WithFilter(func(_ tea.Model, msg tea.Msg) tea.Msg {
 		if _, ok := msg.(tea.MouseMotionMsg); ok {

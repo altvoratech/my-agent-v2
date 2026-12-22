@@ -37,7 +37,7 @@ func TestReviewSizes(t *testing.T) {
 			if key == "down" && (m.review.at != 1 || m.review.offset != 0) {
 				t.Fatal("não mudou de ação")
 			}
-			if key == "end" && (!strings.Contains(ansi.Strip(b.text), "19 sim · 1 não") || m.review.at != 19 || m.review.selected[1]) {
+			if key == "end" && (!strings.Contains(ansi.Strip(b.text), "19 yes · 1 no") || m.review.at != 19 || m.review.selected[1]) {
 				t.Fatal(ansi.Strip(b.text))
 			}
 			for _, l := range b.buttons {
@@ -79,7 +79,7 @@ func TestDecisionGuard(t *testing.T) {
 	a.Risk = true
 	a.Shown = time.Time{}
 	m = m.answer("a")
-	if m.review.confirm || strings.Contains(ansi.Strip(m.reviewLayout().text), "a conversa…") {
+	if m.review.confirm || strings.Contains(ansi.Strip(m.reviewLayout().text), "Always allow") {
 		t.Fatal("liberação em pedido de risco")
 	}
 }

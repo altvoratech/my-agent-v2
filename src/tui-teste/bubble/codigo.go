@@ -67,7 +67,7 @@ func tabs(s string) string {
 func highlight(lang, code string) (string, string) {
 	name := filepath.Base(lang)
 	switch strings.ToLower(name) {
-	case "", ".", "text", "plaintext", "console", "saída", "erro":
+	case "", ".", "text", "plaintext", "console", "output", "matches":
 		if name == "." {
 			name = ""
 		}

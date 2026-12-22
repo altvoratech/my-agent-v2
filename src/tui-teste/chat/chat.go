@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -21,9 +22,9 @@ import (
 type Tool struct {
 	Preview, Lang              string
 	Name, Error, Output        string
-	Verb, Target, Meta         string // nome curto: Ler · README.md · linhas 1 a 80
+	Verb, Target, Meta         string // nome curto: Read · README.md · lines 1–80
 	Running, OK, Open, Stopped bool   // Stopped: parada pela pessoa, não é falha
-	Command                    string
+	Command, Denied            string // Denied: quem recusou, "user" ou "policy"
 	Ms                         int64
 }
 
@@ -37,7 +38,7 @@ type Message struct {
 type Task struct{ Content, Status string }
 
 // Lost aparece no rodapé enquanto não há conexão.
-const Lost = "sem conexão, tentando de novo"
+const Lost = "disconnected, retrying"
 
 // Event muda o estado. Tudo que vem de fora (servidor, conexão, resposta de uma ação)
 // chega assim pela mesma fila, e só a tela o executa.
@@ -52,7 +53,7 @@ type State struct {
 	Approval        *Approval
 	Tools           bool   // mostrar o resultado das ferramentas
 	Picking         bool   // com o seletor aberto
-	Picker          string // o que ele escolhe: "" é o modelo; "effort", o raciocínio
+	Picker          string // o que ele escolhe: "" é o modelo; "thinking", o nível de raciocínio
 	Started         time.Time
 	Held            time.Time // quando uma mensagem ficou no campo por causa da resposta em curso
 	Offline         bool      // a conexão caiu e está sendo refeita
@@ -73,10 +74,11 @@ type State struct {
 
 type Client struct {
 	base           string
-	models         []Item
+	models         []Model
 	Events         chan Event
 	ID, Model, Dir string // só a tela lê e muda
 	Effort         string // raciocínio pedido; vazio é o padrão do motor
+	warn           string // aviso que espera o primeiro histórico
 	ws             atomic.Pointer[websocket.Conn]
 	ctx            context.Context
 	Close          context.CancelFunc
@@ -84,35 +86,30 @@ type Client struct {
 
 // Open lê as opções da linha de comando, cria uma conversa e conecta.
 func Open(ctx context.Context) (*Client, error) {
-	base := flag.String("url", "http://localhost:3001", "endereço do my-agent-server")
-	dir := flag.String("dir", ".", "pasta do projeto")
+	base := flag.String("url", "http://localhost:3001", "my-agent-server address")
+	dir := flag.String("dir", ".", "project folder")
 	saved := savedChoice()
-	model := flag.String("modelo", saved.Model, "provedor/modelo (padrão: o último usado na TUI)")
+	model := flag.String("model", saved.Model, "provider/model (default: the last one used in the TUI)")
 	flag.Parse()
 	cwd, err := filepath.Abs(*dir)
 	if err != nil {
 		return nil, err
 	}
 	var list struct {
-		Models []struct{ Value, Label, Group string }
+		Models []Model
 	}
 	if err := call(ctx, "GET", *base+"/api/models", &list); err != nil {
-		return nil, fmt.Errorf("o my-agent-server não respondeu em %s: %w", *base, err)
+		return nil, fmt.Errorf("my-agent-server did not respond at %s: %w", *base, err)
 	}
-	known, items := []string{}, []Item{}
+	known := []string{}
 	for _, m := range list.Models {
 		known = append(known, m.Value)
-		items = append(items, Item{Value: m.Value, Label: m.Label, Group: m.Group})
 	}
 	if !contains(known, *model) {
-		return nil, fmt.Errorf("escolha um modelo com -modelo:\n  %s", strings.Join(known, "\n  "))
+		return nil, fmt.Errorf("choose a model with -model:\n  %s", strings.Join(known, "\n  "))
 	}
-	c := &Client{base: *base, models: items, Model: *model, Dir: cwd}
-	for _, it := range efforts {
-		if it.Value == saved.Effort {
-			c.Effort = saved.Effort
-		}
-	}
+	c := &Client{base: *base, models: list.Models, Model: *model, Dir: cwd}
+	c.warn = c.setEffort(saved.Effort)
 	return c, c.start(ctx)
 }
 
@@ -231,7 +228,7 @@ func (c *Client) write(raw []byte) error {
 	ctx, cancel := context.WithTimeout(c.ctx, deadline)
 	defer cancel()
 	if err := c.ws.Load().Write(ctx, websocket.MessageText, raw); err != nil {
-		return fmt.Errorf("não enviado: %w", err)
+		return fmt.Errorf("not sent: %w", err)
 	}
 	return nil
 }
@@ -240,6 +237,9 @@ func (c *Client) write(raw []byte) error {
 func (c *Client) Apply(s *State, raw []byte) {
 	var e struct {
 		Type, ChatID, ID, Text, Content, ToolName, ToolID, Tool, Error, Output, Billing, Command string
+		Code, Denied                                                                             string
+		Args                                                                                     []string
+		Attempt, Max                                                                             int
 		ToolInput, Input                                                                         map[string]any
 		OK, Success                                                                              bool
 		Ms                                                                                       int64
@@ -248,10 +248,10 @@ func (c *Client) Apply(s *State, raw []byte) {
 		Busy, Risk                                                                               bool
 		Messages                                                                                 []struct{ ID, Role, Content string }
 		Tools                                                                                    map[string]struct {
-			Name, Output, Error string
-			Input               map[string]any
-			OK, Running         bool
-			Ms                  int64
+			Name, Output, Error, Denied string
+			Input                       map[string]any
+			OK, Running                 bool
+			Ms                          int64
 		}
 	}
 	if json.Unmarshal(raw, &e) != nil || e.ChatID != "" && e.ChatID != c.ID {
@@ -273,7 +273,7 @@ func (c *Client) Apply(s *State, raw []byte) {
 			}
 			if t, ok := e.Tools[m.ID]; ok {
 				x.Tool = c.tool(t.Name, t.Input)
-				x.Tool.Output, x.Tool.Error, x.Tool.OK, x.Tool.Running, x.Tool.Ms, x.Tool.Open = t.Output, t.Error, t.OK, t.Running, t.Ms, s.Tools
+				x.Tool.Output, x.Tool.Error, x.Tool.OK, x.Tool.Running, x.Tool.Ms, x.Tool.Open, x.Tool.Denied = t.Output, t.Error, t.OK, t.Running, t.Ms, s.Tools, t.Denied
 			}
 			if m.Role == "user" && m.Content == s.saying {
 				if s.had--; s.had < 0 { // esta é a nova: chegou
@@ -283,6 +283,10 @@ func (c *Client) Apply(s *State, raw []byte) {
 			if x.Role != "tool" || x.Tool != nil {
 				s.Messages = append(s.Messages, x)
 			}
+		}
+		if c.warn != "" {
+			s.note(c.warn)
+			c.warn = ""
 		}
 		if s.giveBack(); s.Busy && s.Started.IsZero() {
 			s.Started = time.Now()
@@ -324,30 +328,33 @@ func (c *Client) Apply(s *State, raw []byte) {
 		s.Messages = append(s.Messages, Message{ID: e.ToolID, Role: "tool", Tool: t})
 	case "tool_result":
 		if m := s.find(e.ToolID); m != nil && m.Tool != nil {
-			m.Tool.Running, m.Tool.OK, m.Tool.Ms, m.Tool.Error, m.Tool.Output = false, e.OK, e.Ms, e.Error, e.Output
+			m.Tool.Running, m.Tool.OK, m.Tool.Ms, m.Tool.Error, m.Tool.Output, m.Tool.Denied = false, e.OK, e.Ms, e.Error, e.Output, e.Denied
 			m.Tool.Stopped = !e.OK && s.stopping
 		}
 	case "approval_request":
 		c.ask(s, &Approval{Action: Action{e.ToolID, e.Tool, e.Input}, Request: e.ID, Next: e.Next, Risk: e.Risk, Shown: time.Now()})
 	case "notice":
-		s.note(e.Text)
+		if e.Max > 0 {
+			e.Args = []string{strconv.Itoa(e.Attempt), strconv.Itoa(e.Max)}
+		}
+		s.note(Text(e.Code, e.Text, e.Args...))
 	case "error":
-		s.Messages = append(s.Messages, Message{Role: "system", Text: e.Error})
+		s.Messages = append(s.Messages, Message{Role: "system", Text: Text(e.Code, e.Error, e.Args...)})
 		s.giveBack()
 	case "result":
 		s.Busy, s.Approval, s.given, s.single = false, nil, nil, nil
 		if e.Duration > 0 { // compactar não tem tempo nem linha de fim
 			text := c.Label() + " · " + Duration(time.Duration(e.Duration)*time.Millisecond)
 			if s.stopping {
-				text += " · interrompida"
+				text += " · stopped"
 			} else if !e.Success {
-				text += " · não terminou"
+				text += " · did not finish"
 			}
 			s.Messages = append(s.Messages, Message{Role: "end", Text: text})
 		}
 		s.stopping = false
 		if e.Cost > 0 {
-			s.Cost = fmt.Sprintf("$%.4f%s", e.Cost, map[string]string{"plan": " · assinatura", "extra": " · uso extra"}[e.Billing])
+			s.Cost = fmt.Sprintf("$%.4f%s", e.Cost, map[string]string{"plan": " · subscription", "extra": " · extra usage"}[e.Billing])
 		}
 	}
 }
@@ -417,12 +424,12 @@ func (t *Tool) Detail() string {
 		out = t.Error
 	}
 	if t.Stopped {
-		out = "parada por você"
+		out = "stopped by you"
 	}
 	if out == "" && t.Running {
-		out = "ainda rodando…"
+		out = "still running…"
 	} else if out == "" {
-		out = "(sem saída)"
+		out = "(no output)"
 	}
 	return Visible(out)
 }
@@ -452,15 +459,15 @@ func (s *State) Doing() string {
 	}
 	switch {
 	case s.stopping:
-		return "parando"
+		return "stopping"
 	case s.Approval.Open():
-		return "esperando você"
+		return "waiting for you"
 	case last.Tool != nil:
-		return "trabalhando"
+		return "working"
 	case last.Role == "assistant":
-		return "escrevendo"
+		return "writing"
 	}
-	return "pensando"
+	return "thinking"
 }
 
 func (s *State) ToggleTools() {
@@ -519,7 +526,7 @@ func call(ctx context.Context, method, url string, out any) error {
 	}
 	defer res.Body.Close()
 	if res.StatusCode >= 300 {
-		return fmt.Errorf("resposta %d", res.StatusCode)
+		return fmt.Errorf("HTTP %d", res.StatusCode)
 	}
 	return json.NewDecoder(res.Body).Decode(out)
 }
