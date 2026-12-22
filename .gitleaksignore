@@ -1,0 +1,2 @@
+# Falsos positivos já lidos. O valor é o exemplo público da RFC 6455, não uma chave.
+b1590b0ed26d85cfdb01cb379475e7ca7e0c1fd9:src/my-agent-server/prova-ws.mjs:generic-api-key:69

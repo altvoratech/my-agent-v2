@@ -53,6 +53,11 @@ modules() { mapfile -d '' -t MODS < <(git ls-files -z -- go.mod '*/go.mod'); MOD
 # Num hook o Git exporta GIT_DIR e GIT_INDEX_FILE. Um teste que chame git mexeria no índice da pessoa.
 leave_git() { unset $(git rev-parse --local-env-vars); }
 
+types() {
+  [[ ! -f src/pi-sdk/package.json || -d src/pi-sdk/node_modules ]] || { fail "faltam os tipos do pi: npm ci --prefix src/pi-sdk"; return; }
+  run . npm run --silent typecheck
+}
+
 check_commit() {
   local files touched f m bad='' out has_go=1 ts='' mjs=()
   mapfile -d '' -t touched < <(git diff --cached --name-only --no-renames -z)
@@ -61,7 +66,7 @@ check_commit() {
   command -v go >/dev/null && command -v gofmt >/dev/null || { has_go=''; echo "aviso: Go não encontrado; o que depende dele foi pulado" >&2; }
 
   if [[ -x $(bin gitleaks) ]] || { [[ $has_go ]] && install gitleaks 2>/dev/null; }; then
-    run . "$(bin gitleaks)" git --pre-commit --staged --redact --verbose --no-banner --log-level error
+    run . "$(bin gitleaks)" git --pre-commit --staged --redact --verbose --no-banner --no-color --log-level error
   else
     echo "aviso: gitleaks não instalado; a busca de segredos ficou para o push" >&2
   fi
@@ -86,7 +91,7 @@ check_commit() {
     done
   done
   for f in "${touched[@]}"; do [[ $f =~ \.tsx?$|(^|/)(package(-lock)?|tsconfig[^/]*)\.json$ ]] && ts=1; done
-  [[ -z $ts ]] || { run . npm run --silent typecheck; run . npm test --silent; }
+  [[ -z $ts ]] || { types; run . npm test --silent; }
 }
 
 check_go() {
@@ -105,7 +110,7 @@ check_go() {
 }
 
 check_ts() {
-  run . npm run --silent typecheck
+  types
   run . npm test --silent
   run . node --test scripts/*.test.mjs
 }
@@ -114,7 +119,7 @@ check_security() {
   local m base=${CHECK_BASE:-origin/main} range=HEAD
   # Base ausente (clone raso, branch novo): verifica o histórico inteiro.
   git rev-parse --quiet --verify "$base^{commit}" >/dev/null && range="$base..HEAD"
-  need gitleaks && run . "$(bin gitleaks)" git --log-opts="$range" --redact --verbose --no-banner --log-level error
+  need gitleaks && run . "$(bin gitleaks)" git --log-opts="$range" --redact --verbose --no-banner --no-color --log-level error
   run . node scripts/npm-audit.mjs
   modules
   need govulncheck && for m in "${MODS[@]}"; do run "$m" "$(bin govulncheck)" ./...; done

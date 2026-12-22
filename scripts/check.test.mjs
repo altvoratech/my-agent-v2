@@ -145,6 +145,15 @@ test("secret", () => {
   assert.ok(!c.out.includes(key), "o valor apareceu na saída");
 });
 
+test("types without the pi installed", () => {
+  const r = repo();
+  r.write("src/pi-sdk/package.json", "{}\n"); r.write("a.ts", "export {};\n"); r.git("add", ".");
+  const c = r.commit();
+  assert.notEqual(c.code, 0);
+  assert.match(c.out, /npm ci --prefix src\/pi-sdk/);
+  assert.doesNotMatch(c.out, /typecheck/, "sem o pi, os erros de tipo só confundem");
+});
+
 test("push that deletes a branch", () => {
   const r = repo(), zero = "0".repeat(40);
   r.write("scripts/check.sh", "echo rodou; exit 1\n");
