@@ -483,7 +483,7 @@ func (m *model) step(x chat.Message, left int, put func(string, string)) {
 }
 
 func (m *model) header() string {
-	return accent.Bold(true).Render("my-agent") + dim.Render("  "+filepath.Base(m.chat.Dir)) + "\n" + dim.Render(strings.Repeat("─", m.width))
+	return accent.Bold(true).Render("my-agent") + dim.Render("  "+plain(filepath.Base(m.chat.Dir))) + "\n" + dim.Render(strings.Repeat("─", m.width))
 }
 
 func (m *model) footer() string {
@@ -507,9 +507,9 @@ func (m *model) footer() string {
 	if len(rows) > 0 {
 		parts = append(parts, card.BorderForeground(faded.GetForeground()).Width(m.width).Render(strings.Join(rows, "\n")))
 	}
-	info := white.Background(field).Bold(true).Render(plain(m.chat.Label())) + dim.Background(field).Render(" "+m.chat.Provider())
+	info := white.Background(field).Bold(true).Render(plain(m.chat.Label())) + dim.Background(field).Render(" "+plain(m.chat.Provider()))
 	if level := m.chat.Thinking(); level != "" {
-		info += dim.Background(field).Render(" · ") + accent.Background(field).Render(level)
+		info += dim.Background(field).Render(" · ") + accent.Background(field).Render(plain(level))
 	}
 	box := user.Background(field).BorderBackground(field).Padding(0, 1).Width(m.width)
 	inside := m.input.View() + "\n\n" + xansi.Truncate(info, m.width-3, "…")
@@ -535,7 +535,7 @@ func (m *model) footer() string {
 	}
 	gap := max(0, m.width-2-lipgloss.Width(status)-lipgloss.Width(right))
 	if allowed := m.state.Permissions(); len(allowed) > 0 {
-		parts = append(parts, accent.Render(xansi.Truncate("  /revoke · allowed: "+strings.Join(allowed, ", "), m.width, "…")))
+		parts = append(parts, accent.Render(xansi.Truncate("  /revoke · allowed: "+plain(strings.Join(allowed, ", ")), m.width, "…")))
 	}
 	return strings.Join(append(parts, box.Render(inside), "  "+xansi.Truncate(status, m.width-2, "…")+strings.Repeat(" ", gap)+right), "\n")
 }

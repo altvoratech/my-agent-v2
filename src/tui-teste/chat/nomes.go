@@ -22,6 +22,7 @@ var kinds = map[string][2]string{
 
 // tool monta a ferramenta com o nome curto: verbo, alvo e detalhe.
 func (c *Client) tool(name string, in map[string]any) *Tool {
+	name = Visible(name)
 	t := &Tool{Name: name, Verb: name, Target: target(in), Command: command(in), Running: true}
 	t.Command, t.Target = Visible(t.Command), Visible(t.Target)
 	if name == "Edit" || name == "Write" {

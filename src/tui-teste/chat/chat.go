@@ -357,7 +357,7 @@ func (c *Client) Apply(s *State, raw []byte) {
 		}
 		s.note(Text(e.Code, e.Text, e.Args...))
 	case "error":
-		s.Messages = append(s.Messages, Message{Role: "system", Text: Text(e.Code, e.Error, e.Args...)})
+		s.Messages = append(s.Messages, Message{Role: "system", Text: Visible(Text(e.Code, e.Error, e.Args...))})
 		s.giveBack()
 	case "result":
 		s.Busy, s.Approval, s.given, s.single = false, nil, nil, nil
@@ -368,7 +368,7 @@ func (c *Client) Apply(s *State, raw []byte) {
 			} else if !e.Success {
 				text += " · did not finish"
 			}
-			s.Messages = append(s.Messages, Message{Role: "end", Text: text})
+			s.Messages = append(s.Messages, Message{Role: "end", Text: Visible(text)})
 		}
 		s.stopping = false
 		if e.Cost > 0 {

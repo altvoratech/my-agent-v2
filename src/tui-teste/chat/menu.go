@@ -355,12 +355,12 @@ func (s *State) cursor(text string, n int) int {
 }
 
 func (s *State) note(text string) {
-	s.Messages = append(s.Messages, Message{Role: "notice", Text: text})
+	s.Messages = append(s.Messages, Message{Role: "notice", Text: Visible(text)})
 }
 
 func (s *State) check(err error) bool {
 	if err != nil {
-		s.Messages = append(s.Messages, Message{Role: "system", Text: err.Error()})
+		s.Messages = append(s.Messages, Message{Role: "system", Text: Visible(err.Error())})
 	}
 	return err == nil
 }

@@ -365,3 +365,43 @@ func BenchmarkLongChat(b *testing.B) {
 		_ = m.View()
 	}
 }
+
+// Todo texto que o servidor manda, em qualquer campo, aparece como texto.
+func TestEventsEscape(t *testing.T) {
+	bad := `x\u001b[2J\r\u001b]0;t\u0007`
+	for name, raw := range map[string]string{
+		"erro":            `{"type":"error","error":"` + bad + `"}`,
+		"erro com código": `{"type":"error","code":"folder_not_found","error":"x","args":["` + bad + `"]}`,
+		"aviso":           `{"type":"notice","text":"` + bad + `"}`,
+		"ferramenta":      `{"type":"tool_use","toolId":"t","toolName":"` + bad + `","toolInput":{"path":"` + bad + `"}}`,
+		"comando":         `{"type":"tool_use","toolId":"t","toolName":"Bash","toolInput":{"command":"` + bad + `"}}`,
+		"saída":           `{"type":"tool_use","toolId":"t","toolName":"Bash","toolInput":{"command":"x"}}` + "\n" + `{"type":"tool_result","toolId":"t","output":"` + bad + `","error":"` + bad + `y"}`,
+		"tarefa":          `{"type":"tool_use","toolName":"TodoWrite","toolInput":{"todos":[{"content":"` + bad + `","blockReason":"` + bad + `","status":"pending"}]}}`,
+		"tester":          `{"type":"tester_tool","id":"r","command":"` + bad + `"}`,
+		"aprovação":       `{"type":"approval_request","id":"p","tool":"` + bad + `","input":{"` + bad + `":"` + bad + `"}}`,
+	} {
+		m := sample(100, 40)
+		m.state.Tools = true
+		for _, line := range strings.Split(raw, "\n") {
+			next, _ := m.Update(received(func(s *chat.State) { m.chat.Apply(s, []byte(line)) }))
+			m = next.(model)
+		}
+		m.layout()
+		out := m.View().Content
+		if rest := terminal.ReplaceAllString(out, ""); strings.ContainsAny(rest, "\x1b\r\x07") {
+			t.Errorf("%s: código de terminal na tela", name)
+		}
+		if !strings.Contains(ansi.Strip(out), "␛[2J") {
+			t.Errorf("%s: o texto sumiu em vez de aparecer", name)
+		}
+	}
+}
+
+func TestModelNamesEscape(t *testing.T) {
+	bad := "x\x1b[2J"
+	c := &chat.Client{Model: bad + "/" + bad, Dir: "/p/" + bad}
+	next, _ := newModel(c).Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	if out := next.(model).View().Content; strings.Contains(out, "\x1b[2J") {
+		t.Error("código de terminal no nome do modelo, do provedor ou da pasta")
+	}
+}
