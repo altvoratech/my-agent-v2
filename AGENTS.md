@@ -61,6 +61,7 @@ tela ↔ my-agent-server (Go) ↔ core/entrada.mjs ↔ pi (npm)
 
 - Repositório público. Conferir o que vai no commit. Nunca ler ou mostrar `.env`, chaves e tokens.
 - Commit e push só quando a pessoa pedir. Os hooks conferem os dois; não usar `--no-verify` sem ela pedir.
+- Mudou código, mude o documento no mesmo commit ([docguard](scripts/docguard/README.md)). Pasta nova na raiz entra em `.docguard.json`.
 - Adicionar arquivo por arquivo. Nunca `git add .` ou `git add -A`. Deixar de fora mudanças que você não fez.
 - Conventional Commits em português, um assunto por commit.
 - Sessões exportadas ficam em `data/sessoes/`, que é ignorada.

@@ -1,0 +1,13 @@
+{
+  "root": [
+    ".docguard.json", ".env.example", ".githooks", ".gitignore", ".gitleaksignore",
+    "AGENTS.md", "CHANGELOG.md", "CLAUDE.md", "CONTRIBUTING.md", "LICENSE", "README.md", "TESTING.md", "TODO.md",
+    "bunfig.toml", "package-lock.json", "package.json", "tsconfig.json", "vitest.config.ts",
+    "anthropic-sdk", "bin", "docs", "labs", "pi-sdk", "scripts", "server", "sources", "testes", "tui", "tui-teste", "web"
+  ],
+  "links": ["*.md", "anthropic-sdk", "docs", "labs", "scripts", "server", "testes", "web"],
+  "code": [".githooks", "pi-sdk/core", "pi-sdk/real.mjs", "scripts", "server", "web/client"],
+  "docs": ["*.md", "docs", "scripts", "server", "web"],
+  "history": ["AGENTS.md", "CLAUDE.md", "TODO.md", "docs/adr"],
+  "layout": { ".go": ["labs/go", "scripts/docguard", "server"] }
+}

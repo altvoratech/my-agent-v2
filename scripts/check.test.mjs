@@ -162,6 +162,22 @@ test("web without its packages", () => {
   assert.match(c.out, /npm ci --prefix web/);
 });
 
+test("docguard in the hooks", () => {
+  const r = repo();
+  for (const f of readdirSync(join(ROOT, "scripts/docguard")).filter((n) => n === "go.mod" || (n.endsWith(".go") && !n.endsWith("_test.go")))) cpSync(join(ROOT, "scripts/docguard", f), join(r.dir, "scripts/docguard", f));
+  r.write(".docguard.json", '{"links": ["*.md"], "code": ["m"]}'); r.write("README.md", "[x](gone.md)\n"); r.git("add", ".");
+  const link = r.commit();
+  assert.notEqual(link.code, 0);
+  assert.match(link.out, /BLOQUEADO \(links\) README\.md/);
+  r.write("README.md", "ok\n"); r.write("CHANGELOG.md", "x\n"); r.git("add", ".");
+  assert.equal(r.commit().code, 0);
+  r.write("m/a.go", GOOD.replace("1", "2")); r.git("add", ".");
+  const doc = r.commit();
+  assert.notEqual(doc.code, 0);
+  assert.match(doc.out, /BLOQUEADO \(documento\) m: .*CHANGELOG\.md/);
+  assert.equal(r.run("git", ["commit", "-q", "-m", "x", "-m", "Docs-Impact: none - valor interno sem efeito"]).code, 0);
+});
+
 test("push that deletes a branch", () => {
   const r = repo(), zero = "0".repeat(40);
   r.write("scripts/check.sh", "echo rodou; exit 1\n");

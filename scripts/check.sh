@@ -4,7 +4,8 @@
 #   check.sh commit          rápido, sobre o que vai no commit (pre-commit)
 #   check.sh go [módulo]     gofmt, vet, staticcheck, go mod tidy, testes com -race e build
 #   check.sh ts              tipos, Vitest, a web e testes de scripts/
-#   check.sh security        govulncheck, npm audit e segredos em $CHECK_BASE..HEAD
+#   check.sh commit-msg <arq> documento junto com o código (commit-msg)
+#   check.sh security        govulncheck, npm audit, segredos e docguard em $CHECK_BASE..HEAD
 #   check.sh push            os três acima ao mesmo tempo (pre-push, npm run check)
 #   check.sh tools [nome]    só instala as ferramentas
 #
@@ -65,6 +66,12 @@ web() {
   run web npm run --silent verify
 }
 
+# Segredos, links, raiz e documento junto com o código: as regras estão em .docguard.json.
+docguard() {
+  [[ -f scripts/docguard/main.go ]] || return 0
+  go -C scripts/docguard run . "$@" || failed=1
+}
+
 check_commit() {
   local files touched f m bad='' out has_go=1 ts='' mjs=()
   mapfile -d '' -t touched < <(git diff --cached --name-only --no-renames -z)
@@ -78,6 +85,7 @@ check_commit() {
     echo "aviso: gitleaks não instalado; a busca de segredos ficou para o push" >&2
   fi
 
+  [[ -z $has_go ]] || docguard pre-commit
   for f in "${files[@]}"; do
     case $f in
       *.go) [[ -z $has_go ]] || { out=$(git show ":$f" | gofmt -l 2>&1) && [[ -z $out ]]; } || bad+="  $f"$'\n' ;;
@@ -129,6 +137,7 @@ check_security() {
   # Base ausente (clone raso, branch novo): verifica o histórico inteiro.
   git rev-parse --quiet --verify "$base^{commit}" >/dev/null && range="$base..HEAD"
   need gitleaks && run . "$(bin gitleaks)" git --log-opts="$range" --redact --verbose --no-banner --no-color --log-level error
+  [[ $range == HEAD ]] || docguard range "$range"
   run . node scripts/npm-audit.mjs
   [[ ! -f web/package.json ]] || run web node ../scripts/npm-audit.mjs
   modules
@@ -146,11 +155,12 @@ check_push() {
 
 case ${1-} in
   commit) check_commit ;;
+  commit-msg) if command -v go >/dev/null; then docguard commit-msg "$(realpath -- "${2-}")"; fi ;;
   go) leave_git; check_go "${2-}" ;;
   ts) leave_git; check_ts ;;
   security) leave_git; check_security ;;
   push) leave_git; check_push ;;
   tools) for t in ${2:-"${!TOOL[@]}"}; do need "$t"; done ;;
-  *) sed -n '4,9s/^# *//p' "$0" >&2; exit 2 ;;
+  *) sed -n '4,10s/^# *//p' "$0" >&2; exit 2 ;;
 esac
 exit $failed

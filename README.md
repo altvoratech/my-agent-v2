@@ -214,6 +214,7 @@ tui/              Cliente no terminal — OpenTUI + SolidJS (Bun)
   parsers-config.ts    Linguagens extras via tree-sitter WASM (Python/Rust/Go/Bash/C/C++/JSON/YAML/TOML)
   components/     DialogSelect (lista fuzzy reusável: modelo/effort/tema/comandos)
   screens/        ChatListScreen (lista) · ChatScreen (chat + dialogs + footer + slash)
+scripts/          Verificações dos hooks e da CI, e o docguard (documentação e segredos)
 testes/           Relatos da suíte e provas de ponta a ponta, em go/ e ts/
 docs/             ADRs, plano do porte para Go, documentação do portão de delegação e screenshots
 ```

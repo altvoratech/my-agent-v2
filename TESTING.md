@@ -12,6 +12,7 @@ de push faz ([hooks](CONTRIBUTING.md#hooks)). Uma parte só: `bash scripts/check
 |---|---|---|
 | raiz (TypeScript) | `npm test` e `npm run typecheck` | segundos |
 | `scripts/` | `node --test scripts/*.test.mjs` | segundos |
+| `scripts/docguard` | `go vet ./... && go test -race ./...` | segundos |
 | `web` | `npm run check && npm run verify` | segundos |
 | `server` | `go vet ./... && go test -race ./...` | segundos |
 | raiz (provas) | `(cd server && go build -o bin/my-agent-server .)` e `npm --prefix web run build`; depois `node testes/ts/prova.mjs`, `node testes/ts/prova-api.mjs` e `node testes/ts/prova-ws.mjs` | uns 40 s, ao mesmo tempo |

@@ -63,11 +63,16 @@ npm ci --prefix web --ignore-scripts
 
 | Quando | Confere | Leva |
 |---|---|---|
-| commit | segredos, `gofmt`, e vet, testes e tipos do que mudou | segundos |
+| commit | segredos, links, raiz, `gofmt`, e vet, testes e tipos do que mudou | segundos |
+| mensagem do commit | código mudou junto com o documento dele | instantâneo |
 | push | tudo, com `-race`, staticcheck, govulncheck e `npm audit` | 10 a 25 s; precisa de internet |
 
 O hook não altera arquivo: ele diz o que corrigir. As ferramentas em Go são baixadas na primeira vez para `.tools/`.
 Sem Go instalado, o commit só avisa.
+
+Links, raiz e documento são do [docguard](scripts/docguard/README.md), com as regras em `.docguard.json`. Pasta nova na
+raiz entra lá. Se a mudança não afeta quem lê, a mensagem do commit leva `Docs-Impact: none - motivo`.
+Para conferir antes: `npm run docguard`.
 
 `--no-verify` é aceitável quando o serviço de vulnerabilidades está fora do ar. Um agente só o usa se a pessoa pedir.
 

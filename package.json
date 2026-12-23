@@ -24,6 +24,7 @@
     "index": "tsx --env-file=.env anthropic-sdk/rag/index.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p anthropic-sdk/web/client/tsconfig.json && tsc -p tui/tsconfig.json --noEmit",
     "check": "bash scripts/check.sh push",
+    "docguard": "go -C scripts/docguard run . check",
     "web": "concurrently -n server,client -c green,cyan \"npm:web:server\" \"wait-on http://localhost:3001 && npm run web:client\"",
     "web:server": "tsx --env-file=.env anthropic-sdk/web/server/server.ts",
     "web:client": "cd anthropic-sdk/web && vite",

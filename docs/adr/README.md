@@ -7,6 +7,7 @@
 | [0003](0003-componentes-da-tui.md) | Uma janela, uma língua e dados da API na TUI em Go | Aceita |
 | [0004](0004-verificacoes-e-nomes.md) | Uma verificação para commit, push e CI; nomes em inglês | Aceita |
 | [0005](0005-pastas-por-papel-e-linguagem.md) | Pastas por papel e linguagem; experiências em `labs/` | Aceita |
+| [0006](0006-docguard-portatil.md) | docguard portátil, com regras em arquivo | Aceita |
 
 ## Quando escrever
 
