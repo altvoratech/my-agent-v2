@@ -27,6 +27,14 @@ export const KNOWN_PROVIDERS: ProviderDef[] = [
   },
 ];
 
+// Tokens OAuth da assinatura Claude (sk-ant-oat01 access, sk-ant-ort01 refresh) NÃO são
+// API keys: mandados como x-api-key voltam 401 e impedem o SDK de cair no OAuth do
+// Claude Code (~/.claude/.credentials.json). O próprio Claude Code injeta o access token
+// em ANTHROPIC_API_KEY nos processos filhos, então rodar o app de dentro dele quebrava.
+export function isOAuthToken(key: string): boolean {
+  return /^sk-ant-o[ar]t\d/.test(key.trim());
+}
+
 export interface ProviderStatus {
   id: string;
   name: string;
@@ -48,10 +56,10 @@ export function resolveApiKey(providerId: string): { key: string; source: "env" 
   if (!def) return null;
 
   const envKey = process.env[def.envKey];
-  if (envKey?.trim()) return { key: envKey.trim(), source: "env" };
+  if (envKey?.trim() && !isOAuthToken(envKey)) return { key: envKey.trim(), source: "env" };
 
   const configKey = getStoredApiKey(providerId);
-  if (configKey?.trim()) return { key: configKey.trim(), source: "config" };
+  if (configKey?.trim() && !isOAuthToken(configKey)) return { key: configKey.trim(), source: "config" };
 
   return null;
 }
@@ -76,9 +84,12 @@ export function listProviders(): ProviderStatus[] {
 // Chamado uma vez no startup do servidor e novamente após salvar uma nova key.
 export function syncProviderEnv(): void {
   for (const def of KNOWN_PROVIDERS) {
+    // token OAuth no env (ex: herdado do Claude Code) -> remove p/ o SDK usar o OAuth dele
+    const envKey = process.env[def.envKey];
+    if (envKey && isOAuthToken(envKey)) delete process.env[def.envKey];
     if (!process.env[def.envKey]) {
       const configKey = getStoredApiKey(def.id);
-      if (configKey?.trim()) {
+      if (configKey?.trim() && !isOAuthToken(configKey)) {
         process.env[def.envKey] = configKey.trim();
       }
     }
@@ -87,6 +98,11 @@ export function syncProviderEnv(): void {
 
 // Salva a API key no config e atualiza o process.env imediatamente.
 export function saveProviderKey(providerId: string, apiKey: string): void {
+  if (isOAuthToken(apiKey)) {
+    throw new Error(
+      "Isso é um token OAuth da assinatura Claude, não uma API key. Deixe vazio para usar a assinatura (login do Claude Code).",
+    );
+  }
   setProviderKey(providerId, apiKey);
   const def = KNOWN_PROVIDERS.find((p) => p.id === providerId);
   if (def) {
