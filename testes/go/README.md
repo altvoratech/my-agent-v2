@@ -7,11 +7,12 @@ contagem sai de `go test -list . ./...`, na pasta do módulo.
 
 | Pacote | Testes | Prova |
 |---|---|---|
-| raiz | 7 | sobe e encerra; com `-owned`, espera a última tela; `digest`; acha o script do motor |
+| raiz | 8 | sobe e encerra; com `-owned`, espera a última tela; `digest`; acha o script do motor; a política responde na ordem |
 | `internal/config` | 1 | caminhos do projeto |
 | `internal/digest` | 7 | resumo da sessão: turnos, aprovações, linha do tempo e notas privadas |
 | `internal/history` | 6 | ramos, arquivo cortado ou corrompido, leitura ao mesmo tempo |
 | `internal/metrics` | 8 | contagem de aprovações, tarefas e uso delegado, sem vazar conteúdo |
+| `internal/policy` | 13 | comandos, caminhos, scripts e Git: o que passa, o que pergunta e o que é recusado, com variações |
 | `internal/rpc` | 13 | conversa com o motor: resposta fora de ordem, cancelamento, processo travado ou perdido |
 | `internal/server` | 13 | rotas, origem no navegador, aprovação com prazo, códigos de erro, saída inteira das ferramentas |
 | `internal/storage` | 4 | banco inválido ou por atalho é recusado, sem ser trocado |

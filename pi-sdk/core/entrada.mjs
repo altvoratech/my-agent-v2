@@ -1,7 +1,9 @@
-// Fica entre o ciel-server e o pi puro. Traduz só o que o pi não tem.
-import { spawn } from "node:child_process"; import { createInterface } from "node:readline"; import { homedir } from "node:os"; import { join } from "node:path";
+// Fica entre o my-agent-server e o pi puro. Traduz só o que o pi não tem.
+import { spawn } from "node:child_process"; import { createInterface } from "node:readline"; import { join } from "node:path";
 const PI = join(import.meta.dirname, "../node_modules/@earendil-works/pi-coding-agent/dist/rpc-entry.js");
-const POL = join(process.env.CIEL_DIR ?? join(homedir(), "projetos/ciel"), ".artifacts/ciel-policy");
+// O próprio servidor é a política, em outro processo: "my-agent-server policy".
+const POL = process.env.MY_AGENT_BIN;
+if (!POL) throw new Error("MY_AGENT_BIN ausente: sem o servidor não há política");
 import { existsSync, realpathSync } from "node:fs"; import { sep } from "node:path";
 // Resolve o caminho como o próprio read do pi (~, file://, acentos), para a trava olhar o mesmo arquivo.
 const { readCandidates } = await import(join(PI, "../core/tools/path-utils.js"));
@@ -34,14 +36,14 @@ const comando = (cmd, d) => {
 const perfil = process.env.MY_AGENT_DIR;
 if (!perfil) throw new Error("MY_AGENT_DIR ausente: o pi abriria o perfil real");
 const pi = spawn(process.execPath, [PI, ...process.argv.slice(2), "-e", `${import.meta.dirname}/ponte.ts`, "--tools", FERRAMENTAS, "--no-approve", "--no-skills", "--no-context-files"], { env: { ...process.env, PI_CODING_AGENT_DIR: perfil }, stdio: ["pipe", "pipe", "inherit"] });
-const pol = spawn(POL, [], { stdio: ["pipe", "pipe", "inherit"] });
+const pol = spawn(POL, ["policy"], { stdio: ["pipe", "pipe", "inherit"] });
 const linhas = (s, f) => createInterface({ input: s, crlfDelay: Infinity }).on("line", l => l && f(JSON.parse(l)));
 const go = o => process.stdout.write(JSON.stringify(o) + "\n"), motor = o => pi.stdin.write(JSON.stringify(o) + "\n");
 let estado = null; const consultas = new Map(), perguntas = new Map(), questoes = new Set(), fila = [];
 const liberada = p => go({ type: "ciel_tool_checked", toolCallId: p.id, toolName: p.tool, args: p.input }); let n = 0, vivo = true;
 pol.on("exit", () => { vivo = false; while (fila.length) fila.shift()({ outcome: "deny", reason: "política indisponível" }); }); pol.stdin.on("error", () => {});
 linhas(pol.stdout, r => fila.shift()?.({ outcome: r.status, reason: r.findings?.[0]?.Reason ?? r.findings?.[0]?.reason }));
-const decide = c => new Promise(ok => { if (!vivo) return ok({ outcome: "deny", reason: "política indisponível" }); fila.push(ok); pol.stdin.write(JSON.stringify({ id: ++n, type: "evaluate", call: c, history: [] }) + "\n"); });
+const decide = c => new Promise(ok => { if (!vivo) return ok({ outcome: "deny", reason: "política indisponível" }); fila.push(ok); pol.stdin.write(JSON.stringify({ id: ++n, type: "evaluate", call: c }) + "\n"); });
 linhas(process.stdin, c => {
   if (c.type === "get_web_state") { const id = `ciel-${++n}`; consultas.set(id, c.id); return motor({ id, type: "get_available_models" }); }
   if (c.type === "prompt" && !estado) return go({ type: "response", id: c.id, command: "prompt", success: false, error: "a ponte do Ciel não respondeu; nada foi enviado ao modelo" });

@@ -18,7 +18,7 @@ de push faz ([hooks](CONTRIBUTING.md#hooks)). Uma parte só: `bash scripts/check
 | raiz (provas) | `(cd server && go build -o bin/my-agent-server .)` e `npm --prefix web run build`; depois `node testes/ts/prova.mjs`, `node testes/ts/prova-api.mjs` e `node testes/ts/prova-ws.mjs` | uns 40 s, ao mesmo tempo |
 | `labs/go/tui-teste` | `gofmt -l . && go vet ./... && go test -race ./...` | uns 10 s |
 
-As três provas são independentes e podem rodar ao mesmo tempo. Elas precisam do `ciel-policy`
+As três provas são independentes e podem rodar ao mesmo tempo. Elas precisam do pi instalado
 ([o que o servidor pede](server/README.md#rodar)).
 
 O hook de commit roda o que cobre a pasta que mudou. As provas, não: mudou o servidor, rode as três.

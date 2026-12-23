@@ -16,7 +16,7 @@ motor instalado, o servidor passa a ser Go, e o Express só sai quando o servido
 | TUI em Go (Bubble Tea) | `labs/go/tui-teste` | 🟡 o comando `my-agent` a abre em qualquer pasta; [o que falta](../TODO.md#tui-em-go) |
 | Web no servidor Go | `web` | 🟡 em teste: a do Ciel, copiada; conversa e aprova, mas não responde perguntas |
 | `ciel_map`, enhancer, providers, uploads, MCP e delegação | — | ⬜ pendente |
-| `ciel-policy` neste repositório | — | ⬜ pendente; **sem ele, quem clona não roda o servidor Go** |
+| Política | `server/internal/policy` | ✅ aqui desde a [ADR 0007](adr/0007-sem-ligacao-com-o-ciel.md); falta a trava de leitura (3a) |
 | Express e SDK da Anthropic | `anthropic-sdk` | 🔵 caminho padrão até a fase 4 |
 
 ## Ordem
@@ -28,9 +28,9 @@ depois dele.
 
 | Fase | O que fazer | Depende de |
 |---|---|---|
-| **1. `ciel_map`** | mapa do código como ferramenta do modelo | programa `ciel-map` |
+| **1. `ciel_map`** | mapa do código como ferramenta do modelo | escolher de onde vem o mapa |
 | **2. Enhancer** | `POST /api/enhance` em Go | — |
-| **3a. Política** | trazer o `ciel-policy` para cá | — |
+| **3a. Política** | ✅ trazida; falta a trava de leitura | — |
 | **3b. Web** | web chat no servidor Go | 2 |
 | **3c. Providers e uploads** | `/api/providers` e imagens coladas | 3b |
 | **3d. Acertos** | effort, listas de conversa, plano, banco antigo | — |
@@ -42,8 +42,10 @@ depois dele.
 
 - Declarar a ferramenta em `pi-sdk/core/ponte.ts`, como já é feito com `tasklist`, e incluí-la na lista de
   `pi-sdk/core/entrada.mjs`.
-- Um subcomando do `my-agent-server` conversa com o `ciel-map` por entrada e saída padrão, com prazo por consulta.
-- **Pronto quando:** com modelo falso, a consulta `overview` responde; sem o programa, a ferramenta não aparece.
+- Começa por escolher de onde vem o mapa: copiar o código do Ciel (pede compilador de C) ou fazer outro. O programa
+  dele não pode ser chamado ([ADR 0007](adr/0007-sem-ligacao-com-o-ciel.md)).
+- O mapa sai de um subcomando do `my-agent-server`, como a política, com prazo por consulta.
+- **Pronto quando:** com modelo falso, a consulta `overview` responde em um clone limpo.
 
 ### 2. Enhancer
 
@@ -55,8 +57,9 @@ depois dele.
 
 ### 3a. Política neste repositório
 
-- Trazer o código do `ciel-policy` e passar para ele a trava de leitura que hoje está em `pi-sdk/core/entrada.mjs`.
-- **Pronto quando:** um clone limpo compila e passa nas provas sem `CIEL_DIR`, e as três provas rodam na
+- [x] Código e testes em `server/internal/policy`; as provas passam sem nada do Ciel.
+- [ ] Passar para ela a trava de leitura que hoje está em `pi-sdk/core/entrada.mjs`.
+- **Pronto quando:** a trava de leitura tem teste em Go, e as três provas rodam na
   [CI](padronizacao.md#ci).
 
 ### 3b. Web no servidor Go

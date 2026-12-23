@@ -4,7 +4,7 @@ Tela de conversa com Bubble Tea, sobre o [my-agent-server](../../../server/READM
 `my-agent` a abre enquanto a TUI definitiva não é escolhida ([porte](../../../docs/porte-go.md#5-tui-definitiva)); a
 `tui/` continua em `npm run tui`.
 
-Precisa do servidor compilado e do que ele pede (o pi e o `ciel-policy`).
+Precisa do servidor compilado e do pi instalado.
 
     go build -o bin/ ./bubble
     node bancada.mjs bubble          # modelo falso; tente markdown, comando, pergunte e /

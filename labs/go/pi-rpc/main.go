@@ -14,8 +14,8 @@ import (
 
 // Primeiro teste da ideia; o que vale hoje é server. Rode a partir desta pasta.
 var (
-	piCLI, _ = filepath.Abs("../../../pi-sdk/node_modules/@earendil-works/pi-coding-agent/dist/cli.js")
-	politica = filepath.Join(os.Getenv("HOME"), "projetos/ciel/.artifacts/ciel-policy")
+	piCLI, _    = filepath.Abs("../../../pi-sdk/node_modules/@earendil-works/pi-coding-agent/dist/cli.js")
+	servidor, _ = filepath.Abs("../../../server/bin/my-agent-server") // "policy" é a política
 )
 
 func ok(err error) {
@@ -57,7 +57,7 @@ func roda(aqui, base string, teste bool) int {
 
 	env := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + p("casa"), "TMPDIR=" + p("tmp"), "PI_OFFLINE=1"}
 	c := &ciel{cwd: p("projeto"), perfil: p("perfil")}
-	c.politica, err = abre(c.cwd, env, politica)
+	c.politica, err = abre(c.cwd, env, servidor, "policy")
 	ok(err)
 	c.pi, err = abre(c.cwd, env, "node", piCLI, "--mode", "rpc", "--agent-dir", c.perfil, "--no-session", "--no-extensions", "-e", filepath.Join(aqui, "ponte.ts"),
 		"--no-skills", "--no-context-files", "--no-prompt-templates", "--no-themes", "--tools", "read,write", "--provider", "teste", "--model", "falso")

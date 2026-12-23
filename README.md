@@ -25,7 +25,7 @@ conversa com o modelo e executa as ferramentas. O projeto mantém o controle das
 | Parte | Estado |
 |---|---|
 | Web e terminal atuais | `npm run web` inicia o Express. `npm run tui` usa o servidor na porta 3001 ou inicia o Express se não houver um servidor ativo. |
-| [Servidor Go + pi](server/README.md) | Já atende o terminal, com conversas, ferramentas, `/test` e `/digest`. Ainda depende do binário externo `ciel-policy`. |
+| [Servidor Go + pi](server/README.md) | Já atende o terminal, com conversas, ferramentas, `/test` e `/digest`. |
 | [Terminal em Go com Bubble Tea](labs/go/tui-teste/README.md) | Protótipo com aprovação em lote, perguntas e painel de tarefas. Ainda não substitui a TUI atual. |
 
 O que falta: [TODO](TODO.md). O que vem primeiro, e por quê: [porte para Go](docs/porte-go.md). Decisões: [ADRs](docs/adr/README.md).
@@ -163,7 +163,7 @@ TUI atual ou Bubble Tea ── /api e /ws ── my-agent-server (Go)
                                                 │
                                           core/entrada.mjs ── pi
                                                 │             └─ core/ponte.ts
-                                           ciel-policy
+                                    my-agent-server policy
 ```
 
 O pi é instalado em versão fixa, sem fork. A extensão `pi-sdk/core/ponte.ts` conecta as ferramentas ao fluxo
@@ -259,7 +259,7 @@ ação do agente
 ## 🚀 Setup
 
 **Para usar o pi no terminal**, siga o [guia do servidor Go](server/README.md#rodar).
-Ele cobre a instalação do motor, a dependência `ciel-policy` e os testes com modelo falso.
+Ele cobre a instalação do motor e os testes com modelo falso.
 
 **Para usar o servidor padrão (Express)**, siga as instruções abaixo. Neon e Jina são usados pelo guardião de documentação.
 
@@ -343,7 +343,7 @@ my-agent-tui /outro/caminho           # ou passe o diretório explicitamente
 > como projeto recente). O diretório atual aparece no header do TUI.
 
 **Servidor em Go (experimental)** — o TUI sobre o pi, com modelos de vários provedores. Com modelo real,
-por padrão só lê arquivos (`MY_AGENT_TOOLS` libera escrita e comandos), e depende do binário `ciel-policy`, que **ainda não está neste repositório**.
+por padrão só lê arquivos (`MY_AGENT_TOOLS` libera escrita e comandos).
 Como compilar, provar e ligar: [`server`](server/README.md).
 
 **CLI**

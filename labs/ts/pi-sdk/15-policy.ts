@@ -1,11 +1,11 @@
 /**
- * Política do Ciel no pi puro
+ * A política do my-agent no pi puro
  *
- * Prova que o `ciel-policy` (Go) segura as ferramentas do pi publicado, sem fork.
+ * Prova que o `my-agent-server policy` (Go) segura as ferramentas do pi publicado, sem fork.
  * Não usa seu login nem ~/.pi: perfil temporário, modelo falso e ferramentas de
  * mentira, que só anotam que foram chamadas. Nenhum comando roda de verdade.
  *
- *   node 15-ciel-policy.ts
+ *   node 15-policy.ts
  */
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -24,7 +24,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
-const BINARIO = process.env.CIEL_POLICY ?? `${process.env.HOME}/projetos/ciel/.artifacts/ciel-policy`;
+const BINARIO = join(import.meta.dirname, "../../../server/bin/my-agent-server");
 
 // ---------- a ligação com o Go: um processo, uma linha JSON por pedido ----------
 
@@ -32,7 +32,7 @@ type Veredito = { status: string; findings?: { reason: string }[] };
 
 function abrePolitica(binario: string, tmp: string) {
 	// A política trata a pasta temporária como área livre; aqui ela é uma subpasta só nossa.
-	const go = spawn(binario, [], { env: { ...process.env, TMPDIR: tmp }, stdio: ["pipe", "pipe", "ignore"] });
+	const go = spawn(binario, ["policy"], { env: { ...process.env, TMPDIR: tmp }, stdio: ["pipe", "pipe", "ignore"] });
 	const espera = new Map<number, (v: Veredito) => void>();
 	const FORA: Veredito = { status: "deny", findings: [{ reason: "a política não respondeu" }] };
 	let id = 0;
@@ -77,7 +77,7 @@ function guard(politica: ReturnType<typeof abrePolitica>, cwd: string, perfil: s
 			if (v.status === "allow") return;
 			const motivo = v.findings?.[0]?.reason ?? v.status;
 			if (v.status === "ask" && (await pergunta(e.toolName, motivo))) return;
-			return { block: true, reason: `Bloqueado pelo Ciel: ${motivo}` };
+			return { block: true, reason: `Bloqueado pela política: ${motivo}` };
 		});
 	};
 }
@@ -165,7 +165,7 @@ try {
 			await session.prompt(`${caso.tool} ${JSON.stringify(caso.input)}`);
 			const rodou = executadas.length === 1;
 			const final = session.getLastAssistantText() ?? "";
-			const avisou = final.startsWith(caso.roda ? "recebi: ok" : "recebi: Bloqueado pelo Ciel");
+			const avisou = final.startsWith(caso.roda ? "recebi: ok" : "recebi: Bloqueado pela política");
 			const certo = rodou === caso.roda && perguntou === caso.pergunta && avisou && iniciou;
 			if (!certo) falhas++;
 			console.log(`${certo ? "✓" : "✗"} ${caso.nome.padEnd(28)} ${rodou ? "rodou    " : "bloqueado"} ${final.replace("recebi: ", "")}`);

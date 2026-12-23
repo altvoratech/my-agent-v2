@@ -139,7 +139,7 @@ func spawn(ctx context.Context, bin, port, dir string) (*Server, error) {
 // passes são as variáveis que chegam ao servidor. Uma chave de API esquecida no terminal geraria cobrança.
 var passes = []string{
 	"PATH", "HOME", "USER", "LANG", "TERM", "TMPDIR", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
-	"CIEL_DIR", "LOG_DIR", "MY_AGENT_DIR", "MY_AGENT_TOOLS", "MY_AGENT_SESSION_DIR",
+	"LOG_DIR", "MY_AGENT_DIR", "MY_AGENT_TOOLS", "MY_AGENT_SESSION_DIR",
 }
 
 // Env monta o ambiente do servidor a partir do ambiente da tela.

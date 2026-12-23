@@ -36,6 +36,13 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) == 2 && os.Args[1] == "policy" {
+		if err := judge(os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "my-agent-server: política:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	port := flag.Uint("port", 0, "porta local (0 escolhe uma porta livre)")
 	var opts server.Options
 	flag.StringVar(&opts.Motor, "motor", "", "script que liga o motor (padrão: ../../pi-sdk/core/entrada.mjs a partir do binário)")

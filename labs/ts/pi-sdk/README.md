@@ -22,14 +22,15 @@ The runtime example shows how to build a recreate function that closes over proc
 | `12-full-control.ts` | Replace everything, no discovery |
 | `13-session-runtime.ts` | Manage runtime-backed session replacement |
 | `14-codemode-mcp.ts` | Add the `codemode`, `tool_search`, and MCP extensions |
-| `15-ciel-policy.ts` | Ours, not from pi: `ciel-policy` holds pi's tools (fake model, temporary profile) |
+| `15-policy.ts` | Ours, not from pi: `my-agent-server policy` holds pi's tools (fake model, temporary profile) |
 
 ## Running
 
 ```bash
 npm ci --prefix pi-sdk                                           # once
 ln -s ../../../pi-sdk/node_modules labs/ts/pi-sdk/node_modules   # once; Git ignores it
-node labs/ts/pi-sdk/15-ciel-policy.ts
+(cd server && go build -o bin/my-agent-server .)                 # 15 needs it
+node labs/ts/pi-sdk/15-policy.ts
 ```
 
 Examples `01` to `14` call a real model with your own login and may cost money.

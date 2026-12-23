@@ -6,6 +6,7 @@ O que mudou em cada versão, uma linha por item. O porquê fica nas [ADRs](docs/
 
 ### Adicionado
 
+- Servidor Go: a política de permissões faz parte dele (`my-agent-server policy`); não precisa mais do Ciel ([ADR 0007](docs/adr/0007-sem-ligacao-com-o-ciel.md)).
 - `docguard`: barra segredo, link quebrado, arquivo fora do lugar e código sem documento, com as regras de cada projeto em `.docguard.json` ([ADR 0006](docs/adr/0006-docguard-portatil.md)).
 - Servidor em Go com o pi como motor: conversas, projeto, git e `/ws` ([ADR 0002](docs/adr/0002-pi-como-motor.md)).
 - Servidor Go: `read`, `write`, `bash`, perguntas, plano de tarefas, `/test` e `/digest`.

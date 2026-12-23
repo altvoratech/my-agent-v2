@@ -8,6 +8,7 @@
 | [0004](0004-verificacoes-e-nomes.md) | Uma verificação para commit, push e CI; nomes em inglês | Aceita |
 | [0005](0005-pastas-por-papel-e-linguagem.md) | Pastas por papel e linguagem; experiências em `labs/` | Aceita |
 | [0006](0006-docguard-portatil.md) | docguard portátil, com regras em arquivo | Aceita |
+| [0007](0007-sem-ligacao-com-o-ciel.md) | A política vem para cá; nada depende do Ciel | Aceita |
 
 ## Quando escrever
 

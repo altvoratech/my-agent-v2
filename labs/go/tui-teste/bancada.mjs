@@ -13,7 +13,7 @@ if (real) {
   if (!existsSync(D)) { console.log("Pasta não encontrada: " + D); process.exit(1); }
   const S = mkdtempSync(join(tmpdir(), "tui-teste-real-"));
   // Só estas variáveis passam, como no real.mjs: chave de API esquecida no terminal geraria cobrança.
-  const env = Object.fromEntries(["PATH", "HOME", "USER", "LANG", "TMPDIR", "CIEL_DIR"].filter(k => process.env[k]).map(k => [k, process.env[k]]));
+  const env = Object.fromEntries(["PATH", "HOME", "USER", "LANG", "TMPDIR"].filter(k => process.env[k]).map(k => [k, process.env[k]]));
   Object.assign(env, { PI_CODING_AGENT_DIR: PERFIL, MY_AGENT_DIR: PERFIL, PI_OFFLINE: "1", LOG_DIR: S, MY_AGENT_TOOLS: process.env.MY_AGENT_TOOLS ?? "read,ask_question" });
   const s = spawn(join(AQUI, "../../../server/bin/my-agent-server"), ["-port", "0", "-db", join(S, "chat.db")], { cwd: D, env, stdio: ["ignore", "pipe", "ignore"] });
   process.on("SIGINT", () => {}); process.on("SIGHUP", () => tela?.kill("SIGHUP"));
@@ -59,7 +59,7 @@ const nomes = ["Aurora", "Brisa", "Cometa", "Duna", "Eclipse", "Farol", "Granito
 const outros = Object.fromEntries(["ficticia", "imaginaria", "inventada"].map(p => [p, { baseUrl: `http://127.0.0.1:${m.address().port}/v1`, apiKey: "x", api: "openai-completions", models: nomes.map((n, i) => ({ id: `${n.toLowerCase()}-${i + 1}`, name: `${n} ${i + 1}`, reasoning: i % 2 === 0 })) }]));
 writeFileSync(`${P}/models.json`, JSON.stringify({ providers: { ...outros, falso: { baseUrl: `http://127.0.0.1:${m.address().port}/v1`, apiKey: "x", api: "openai-completions", models: [{ id: "bancada", reasoning: true, thinkingLevelMap: { off: null, xhigh: "x" }, cost: { input: 100, output: 100, cacheRead: 0, cacheWrite: 0 } }, { id: "outro" }] } } }));
 writeFileSync(`${P}/settings.json`, JSON.stringify({ defaultProvider: "falso", defaultModel: "bancada" }));
-const s = spawn(join(AQUI, "../../../server/bin/my-agent-server"), ["-port", "0"], { cwd: D, env: { PATH: process.env.PATH, HOME: `${S}/casa`, TMPDIR: `${S}/tmp`, CIEL_DIR: process.env.CIEL_DIR ?? join(homedir(), "projetos/ciel"), MY_AGENT_DIR: P, PI_OFFLINE: "1" }, stdio: ["ignore", "pipe", "ignore"] });
+const s = spawn(join(AQUI, "../../../server/bin/my-agent-server"), ["-port", "0"], { cwd: D, env: { PATH: process.env.PATH, HOME: `${S}/casa`, TMPDIR: `${S}/tmp`, MY_AGENT_DIR: P, PI_OFFLINE: "1" }, stdio: ["ignore", "pipe", "ignore"] });
 process.on("SIGINT", () => {}); // a tela trata o Ctrl+C; a limpeza vem depois
 process.on("SIGHUP", () => tela?.kill("SIGHUP")); // janela fechada: encerra a tela e limpa
 const url = await new Promise((ok, mau) => { s.stdout.once("data", d => ok(String(d).trim())); s.once("exit", () => mau(new Error("o servidor não subiu"))); });

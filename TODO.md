@@ -6,7 +6,7 @@ O que falta fazer. Marque `[x]` ao terminar e apague o item no commit seguinte; 
 
 ## Agora
 
-- [ ] **`ciel_map`** (fase 1). Pronto quando: `overview` responde com modelo falso; sem o programa, a ferramenta não aparece.
+- [ ] **`ciel_map`** (fase 1). Pronto quando: `overview` responde com modelo falso, em um clone limpo. Falta escolher de onde vem o mapa.
 - [ ] **Enhancer em Go** (fase 2). Pronto quando: `POST /api/enhance` devolve os campos do Express e usa os 5 últimos pares.
 
 - [ ] **CI no GitHub** ([desenho](docs/padronizacao.md#ci)), entre o `ciel_map` e o Enhancer. Pronto quando: os três jobs passam em um PR.
@@ -15,7 +15,7 @@ O que falta fazer. Marque `[x]` ao terminar e apague o item no commit seguinte; 
 
 ### Servidor Go
 
-- [ ] Trazer o `ciel-policy` e a trava de leitura (3a). Pronto quando: um clone limpo passa nas provas sem `CIEL_DIR`.
+- [ ] Passar a trava de leitura de `entrada.mjs` para a política em Go (3a). Pronto quando: ela tem teste em Go.
 - [ ] Web no servidor Go, com a origem do Vite aceita (3b). Pronto quando: conversa, aprovação e enhancer funcionam no navegador.
 - [ ] `/api/providers` e imagens (3c). Pronto quando: as rotas estão na `prova-api.mjs`.
 - [ ] `Default` desfaz um nível de Thinking já enviado na mesma conversa (3d). Hoje o motor mantém o anterior.

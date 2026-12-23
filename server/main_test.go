@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -125,5 +127,48 @@ func TestEngineScriptExists(t *testing.T) {
 	}
 	if _, err := os.Stat(engineScript(exe)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPolicyAnswersInOrder(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "projeto")
+	if err := os.Mkdir(project, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", filepath.Join(root, "casa"))
+	t.Setenv("TMPDIR", filepath.Join(root, "tmp"))
+	var in, out strings.Builder
+	for i, path := range []string{"nota.txt", ".env", filepath.Join(root, "vizinha/nota.txt")} {
+		line, err := json.Marshal(map[string]any{"id": i + 1, "type": "evaluate", "history": []any{}, "call": map[string]any{
+			"mode": "build", "builtin": true, "cwd": project, "root": project, "profile": filepath.Join(root, "perfil"),
+			"tool": "write", "path": path, "permissionGate": true, "protectedPaths": true,
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		in.Write(append(line, '\n'))
+	}
+	in.WriteString("{\"id\":4,\"type\":\"evaluate\"}\n{\"id\":5}\n{")
+	if err := judge(strings.NewReader(in.String()), &out); err == nil {
+		t.Error("pedido cortado passou sem erro")
+	}
+	var got []string
+	for line := range strings.Lines(out.String()) {
+		var v struct {
+			ID       int
+			Status   string
+			Findings []struct{ Reason string }
+		}
+		if err := json.Unmarshal([]byte(line), &v); err != nil {
+			t.Fatal(err)
+		}
+		if v.Status != "allow" && v.Status != "invalid" && (len(v.Findings) == 0 || v.Findings[0].Reason == "") {
+			t.Errorf("%d: %s sem motivo", v.ID, v.Status)
+		}
+		got = append(got, fmt.Sprint(v.ID, " ", v.Status))
+	}
+	if want := "1 allow,2 deny,3 ask,4 deny,5 invalid"; strings.Join(got, ",") != want {
+		t.Errorf("%q", got)
 	}
 }

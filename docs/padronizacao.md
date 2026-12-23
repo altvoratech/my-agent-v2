@@ -65,12 +65,11 @@ jobs:
         env: { CHECK_BASE: '${{ github.event.pull_request.base.sha || github.event.before }}' }
 ```
 
-- [ ] Simular cada job em um clone limpo, sem `CIEL_DIR` e com `HOME` temporário. É aí que aparece dependência
+- [ ] Simular cada job em um clone limpo e com `HOME` temporário. É aí que aparece dependência
       escondida da máquina.
 - [ ] Conferir o arquivo com o actionlint v1.7.12. Commit `ci: verificações no GitHub Actions`.
 - [ ] Pedir autorização antes do push e do PR. A CI só é provada de verdade no primeiro envio.
-- [ ] Depois da fase 3a, um quarto job, `e2e`: compila servidor e política e roda as três provas. Antes disso não
-      dá, porque o `ciel-policy` não está neste repositório.
+- [ ] Um quarto job, `e2e`: compila o servidor e a web e roda as três provas.
 
 ## Nomes pelo propósito
 

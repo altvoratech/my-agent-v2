@@ -4,12 +4,14 @@ Servidor em Go que vai substituir o Express. Fica entre as telas e o motor (pi).
 
     tela ↔ my-agent-server (Go) ↔ core/entrada.mjs ↔ pi (npm, nunca editado)
                                         ↕                └ core/ponte.ts
-                                   ciel-policy (Go)
+                                   my-agent-server policy
 
 - `internal/server/conversas.go`: `/api/chats`, nas mesmas tabelas do Express.
 - `internal/server/projeto.go`: projetos recentes, pastas, arquivos e git.
 - `internal/server/ws.go`: `/ws`, a língua da TUI e da web do my-agent. Traduz os eventos e grava cada ferramenta.
 - `internal/server/web.go`, `chats.go`, `events.go`, `stream.go`: conversa com o motor, vinda do `ciel-server`.
+- `policy.go` e `internal/policy`: decidem se cada ferramenta roda, pergunta ou é recusada. O servidor é também a
+  política: `my-agent-server policy` lê um pedido por linha e responde um por linha.
 - `internal/server/tester.go`: o `/test`, num motor à parte. Só a pessoa roda; o modelo não chama.
 - `../pi-sdk/core/entrada.mjs`: traduz o que o pi não tem e consulta a política. Se a ponte não responder, recusa o prompt.
 - `../pi-sdk/core/ponte.ts`: extensão do pi. Guarda o modo, pergunta antes de cada ferramenta e traz
@@ -43,8 +45,8 @@ Com a conta do Claude (`login anthropic`), o pi avisa na tela dele que o uso sai
 usage", cobrado por token. A TUI atual não mostra esse aviso; a TUI em Go mostra junto do custo.
 
 O `read` recusa arquivos com cara de segredo (`.env`, chaves, `auth.json`, `.ssh`...) e
-pergunta antes de ler fora do projeto. A regra está em `../pi-sdk/core/entrada.mjs`, porque o
-`ciel-policy` libera toda leitura; ela olha o nome do arquivo, não o conteúdo.
+pergunta antes de ler fora do projeto. A regra está em `../pi-sdk/core/entrada.mjs`, porque a
+política libera toda leitura; ela olha o nome do arquivo, não o conteúdo.
 
 O `bash` pergunta a cada comando. Com "sempre" na TUI ele para de perguntar, menos no que a
 política marca (`git push`, `git reset --hard`...). Comando que cita arquivo de segredo é negado,
@@ -72,9 +74,8 @@ As chamadas de ferramenta ficam na tabela `tool_calls`: argumentos e resultado, 
 segredos por nome de campo ocultos e textos cortados em 2 KB. A saída inteira, que o pi limita a 50 KB,
 fica em `tool_outputs` e sai em `GET /api/tools/{id}`, para a tela que expande a ferramenta. A política libera a pasta temporária do sistema sem perguntar.
 
-Ainda vem de `~/projetos/ciel` (ou `CIEL_DIR`): o programa `ciel-policy`. Sem ele o servidor não
-funciona. O pi vem de `../pi-sdk` (`npm ci --ignore-scripts` naquela pasta). A decisão está na
-[ADR 0002](../docs/adr/0002-pi-como-motor.md).
+De fora só vem o pi, de `../pi-sdk` (`npm ci --ignore-scripts` naquela pasta). As decisões estão na
+[ADR 0002](../docs/adr/0002-pi-como-motor.md) e na [ADR 0007](../docs/adr/0007-sem-ligacao-com-o-ciel.md).
 
 ## Digest
 
