@@ -1,47 +1,38 @@
 <div align="center">
 
-# 🤖 my-agent-v2
+<img src="docs/my-agent.svg" alt="my-agent" width="100%"/>
 
-### Uma evolução do my-agent — agente de engenharia local sobre o **[Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk-typescript)**
+### Agente de programação local para o terminal e a web
 
-Um chat completo — em **web** (`my-agent-chat`) e no **terminal** (`my-agent-tui`) — que lê e edita o teu
-código, roda comandos e responde **ancorado na documentação oficial** via RAG. Começou como o exemplo
-*bug-fixing* do quickstart. Virou ferramenta. A v2 consolida o que o projeto realmente se tornou.
+Explore um repositório, peça alterações e acompanhe os comandos e as mudanças no Git sem sair da conversa.
 
-<br/>
-
-[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Claude Agent SDK](https://img.shields.io/badge/Claude_Agent_SDK-D97757?logo=anthropic&logoColor=white)](https://github.com/anthropics/claude-agent-sdk-typescript)
-[![React 18](https://img.shields.io/badge/React_18-20232A?logo=react&logoColor=61DAFB)](https://react.dev/)
-[![SolidJS](https://img.shields.io/badge/SolidJS-2C4F7C?logo=solid&logoColor=white)](https://www.solidjs.com/)
-[![OpenTUI](https://img.shields.io/badge/OpenTUI-000000?logo=zig&logoColor=F7A41D)](https://github.com/sst/opentui)
-[![Vite](https://img.shields.io/badge/Vite_5-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
-[![Tailwind](https://img.shields.io/badge/Tailwind_3-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Neon](https://img.shields.io/badge/Neon_+_pgvector-00E599?logo=postgresql&logoColor=white)](https://neon.tech/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-
-<sub>TypeScript, rodado com <code>tsx</code> e <code>Bun</code>, com o servidor em porte para <b>Go</b> · single-user, local-first · toda ação que mexe no sistema passa por <b>aprovação</b></sub>
+[Arquitetura](#-arquitetura) · [Instalação](#-setup) · [Uso](#uso) · [Testes](TESTING.md) · [Plano do porte](docs/porte-go.md)
 
 </div>
 
 ---
 
-O **my-agent-v2** é um agente de engenharia de código que orquestra um conjunto de subagentes especialistas (explorer, reviewer, planner, architect, critic, scribe) sobre o Claude Agent SDK. O agente principal lê, edita e executa comandos no teu projeto — sempre com guard de segurança em duas camadas e aprovação human-in-the-loop. Respostas sobre APIs e frameworks são ancoradas por código: o retriever busca no Neon/pgvector (via embeddings Jina) antes de qualquer `query()`, com catálogo de fontes declarado em `sources/manifest.json`. Conversas, imagens e exemplos do prompt enhancer persistem em SQLite local. A interface existe em dois sabores sobre o mesmo backend WebSocket: um web chat rico em React 18 + Vite + Tailwind e um TUI no terminal em OpenTUI (core Zig) + SolidJS, rodado com Bun.
+O **my-agent-v2** roda na sua máquina e trabalha nos arquivos do projeto que você escolher.
+Pelo terminal ou pelo navegador, você pode acompanhar as ferramentas em execução, responder a perguntas
+e aprovar ou recusar ações. O histórico das conversas fica em um banco SQLite local.
+
+O projeto tem arquitetura própria. As interfaces falam com o servidor por HTTP e WebSocket, sem depender
+diretamente do SDK de um provedor. No novo servidor em **Go**, o **[pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent)**
+conversa com o modelo e executa as ferramentas. O projeto mantém o controle das sessões, das permissões e das interfaces.
 
 ## 📍 Estado do projeto
 
 | Parte | Estado |
 |---|---|
-| Web chat, TUI e CLI sobre Express + Claude Agent SDK | ✅ caminho padrão; é o que este README descreve |
-| [Servidor em Go](src/my-agent-server/README.md) com o pi como motor | 🟡 atende o TUI; faltam web, enhancer, providers, uploads, MCP e delegação |
-| [TUI em Go](src/tui-teste/README.md) com Bubble Tea | 🟡 protótipo |
-| Guardião/RAG, subagentes e portão de delegação no servidor Go | ⬜ falta decidir se serão portados |
+| Web e terminal atuais | `npm run web` inicia o Express. `npm run tui` usa o servidor na porta 3001 ou inicia o Express se não houver um servidor ativo. |
+| [Servidor Go + pi](src/my-agent-server/README.md) | Já atende o terminal, com conversas, ferramentas, `/test` e `/digest`. Ainda depende do binário externo `ciel-policy`. |
+| [Terminal em Go com Bubble Tea](src/tui-teste/README.md) | Protótipo com aprovação em lote, perguntas e painel de tarefas. Ainda não substitui a TUI atual. |
 
 O que falta: [TODO](TODO.md). O que vem primeiro, e por quê: [porte para Go](docs/porte-go.md). Decisões: [ADRs](docs/adr/README.md).
 
 ## 🧭 Roadmap / Funcionalidades futuras
 
-- **Multi-provider / agnóstico de modelo** — em progresso: um servidor em Go (`src/my-agent-server`) usa o [pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) como motor instalado, sem fork, e já atende o TUI. O Express segue como caminho padrão até o porte terminar ([ADR 0002](docs/adr/0002-pi-como-motor.md), [plano do porte](docs/porte-go.md)).
+- **Porte para Go** — os próximos passos são integrar `ciel_map` e portar o prompt enhancer. A substituição do Express depende também da integração com a web, dos provedores, dos uploads e das demais pendências do [plano do porte](docs/porte-go.md).
 - **Polish do TUI (estilo OpenCode)** — em progresso: labels em badge ✅, borda esquerda colorida ✅, thinking colapsável/esmaecido ✅, tasklist ✅. Próximos: sidebar de contexto (tokens / % / custo / MCPs conectados) e thinking com duração ("Thought · 776ms").
 - **Colar imagem no TUI** — planejado: paridade com o web chat; helper de clipboard por plataforma (no Windows via PowerShell `Get-Clipboard -Format Image`); o backend já é multimodal, falta a captura no lado do terminal.
 - **Memória curada do agente** — planejado: fatos destilados que o próprio agente decide guardar, além do histórico bruto já persistido no SQLite — por exemplo, uma tabela `memories` no chat-store com tools de leitura e escrita.
@@ -51,8 +42,8 @@ O que falta: [TODO](TODO.md). O que vem primeiro, e por quê: [porte para Go](do
 
 ## ✨ Destaques
 
-> **Streaming** com raciocínio visível · **diff Git estruturado** · **prompt enhancer que aprende** ·
-> aprovação human-in-the-loop · **Ctrl+K** · slash-commands · multimodal · RAG ancorado nas docs.
+Os recursos abaixo descrevem o caminho padrão, com Express e Claude Agent SDK. A disponibilidade no
+servidor Go está detalhada no [plano do porte](docs/porte-go.md#estado).
 
 | | |
 |---|---|
@@ -135,8 +126,8 @@ nunca envia sozinho.
 ## 🖥️ `my-agent-tui` (a UI no terminal)
 
 Um cliente **no terminal** sobre **[OpenTUI](https://github.com/sst/opentui)** (core nativo em Zig) +
-**SolidJS**, rodado com **Bun**. Fala com o **mesmo** WebSocket server do web chat — é só outra interface do
-mesmo backend, então conversa, modelo, aprovação e RAG são idênticos.
+**SolidJS**, rodado com **Bun**. A TUI usa o mesmo protocolo de conversa (`/ws`) com o Express e com o
+servidor Go. Os modelos e as ferramentas disponíveis dependem do servidor conectado.
 
 <table>
 <tr><td><b>⚡ Streaming</b></td><td>respostas token a token com <b>raciocínio visível</b>; spinner animado por estado (idle · streaming · tool)</td></tr>
@@ -161,6 +152,24 @@ mesmo backend, então conversa, modelo, aprovação e RAG são idênticos.
 ---
 
 ## 🏗️ Arquitetura
+
+A migração troca o servidor antes de trocar a interface. Assim, a TUI atual já pode usar o pi enquanto
+a integração com a web e o novo terminal evoluem separadamente.
+
+```text
+Web ou TUI atual ── /api e /ws ── Express ── Claude Agent SDK
+
+TUI atual ou Bubble Tea ── /api e /ws ── my-agent-server (Go)
+                                                │
+                                         motor/entrada.mjs ── pi
+                                                │             └─ motor/ponte.ts
+                                           ciel-policy
+```
+
+O pi é instalado em versão fixa, sem fork. A extensão `motor/ponte.ts` conecta as ferramentas ao fluxo
+de aprovação do projeto. A [ADR 0002](docs/adr/0002-pi-como-motor.md) explica essa divisão.
+
+### Estrutura do repositório
 
 ```
 sources/          # docs do Agent SDK em Markdown (ver "Obter as docs")
@@ -246,6 +255,11 @@ ação do agente
 
 ## 🚀 Setup
 
+**Para usar o pi no terminal**, siga o [guia do servidor Go](src/my-agent-server/README.md#rodar).
+Ele cobre a instalação do motor, a dependência `ciel-policy` e os testes com modelo falso.
+
+**Para usar o servidor padrão (Express)**, siga as instruções abaixo. Neon e Jina são usados pelo guardião de documentação.
+
 **Pré-requisitos:** Node.js ≥ 20 · conta no [Neon](https://neon.tech) (free) com a extensão `vector` ·
 chaves da [Anthropic](https://console.anthropic.com) e da [Jina](https://jina.ai) · **[Bun](https://bun.sh)**
 (somente para o TUI; a web e a CLI rodam só com Node).
@@ -299,7 +313,7 @@ npm run index          # lê sources/, embeda e grava no Neon
 
 ---
 
-## ▶️ Uso
+## Uso
 
 **Web (`my-agent-chat`)**
 
@@ -390,11 +404,12 @@ e do transporte WebSocket.
 
 | Camada | Tecnologia |
 |---|---|
-| Agentes | `@anthropic-ai/claude-agent-sdk` |
+| Novo servidor e motor | Go + `@earendil-works/pi-coding-agent` |
+| Novo terminal | Go + Bubble Tea |
+| Servidor padrão e agentes | Express + `ws` + `@anthropic-ai/claude-agent-sdk` |
 | Embeddings | Jina AI (`jina-embeddings-v5-text-small`, 1024d) |
 | Vector store | Neon + pgvector |
-| Conversas / exemplos | SQLite (`better-sqlite3`) |
-| Servidor | Express + `ws` |
+| Conversas | SQLite (bancos separados durante o porte) |
 | Cliente web | React 18 + Vite 5 + Tailwind 3 · react-markdown · **Shiki** · **lucide-react** · **sonner** · react-textarea-autosize |
 | Cliente terminal | **OpenTUI** (core Zig) + **SolidJS** · rodado com **Bun** |
 | Runtime | tsx (ESM) para web/CLI · Bun para o TUI |
@@ -406,7 +421,8 @@ e do transporte WebSocket.
 
 - **Local-first, single-user.** Sem autenticação, multi-tenant ou deploy de produção — feito pra rodar na tua máquina, editando os teus projetos.
 - A documentação em `sources/` pertence à **Anthropic**; não é redistribuída aqui.
-- A UI web nasceu do demo oficial [`simple-chatapp`](https://github.com/anthropics/claude-agent-sdk-demos), mas a lógica de agentes e quase toda a UI foram reescritas.
-- O TUI usa padrões de UI extraídos do [OpenCode](https://github.com/sst/opencode) (referência em produção de OpenTUI), adaptados — não copiados — a um setup enxuto.
+- O servidor roda localmente, mas as chamadas ao modelo podem enviar contexto do projeto ao provedor escolhido.
 
-<div align="center"><sub>MIT · construído pra aprender o Agent SDK na prática — e virou ferramenta.</sub></div>
+## Licença
+
+[MIT](LICENSE) · altvoratech
