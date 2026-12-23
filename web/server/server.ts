@@ -15,8 +15,8 @@ import type { WSClient, IncomingWSMessage } from "./types.js";
 import { chatStore } from "./chat-store.js";
 import { Session } from "./session.js";
 import { UPLOADS_DIR } from "./uploads.js";
-import { enhancePrompt } from "../../src/agents/enhance.ts";
-import { logEvents } from "../../src/core/logger.ts";
+import { enhancePrompt } from "../../src/anthropic-sdk/ts/agents/enhance.ts";
+import { logEvents } from "../../src/anthropic-sdk/ts/core/logger.ts";
 import { listProviders, saveProviderKey, deleteProviderKey, syncProviderEnv } from "./config-store.js";
 
 const __filename = fileURLToPath(import.meta.url);

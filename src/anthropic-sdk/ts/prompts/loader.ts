@@ -5,7 +5,7 @@ import { join, dirname } from 'path'
 const PROMPTS_DIR = dirname(fileURLToPath(import.meta.url))
 
 /**
- * Lê um arquivo de prompt em src/prompts/<name>.md e substitui {{chave}} pelos vars.
+ * Lê um arquivo de prompt em src/anthropic-sdk/ts/prompts/<name>.md e substitui {{chave}} pelos vars.
  * Separa conteúdo do código: prompts editáveis sem tocar em TypeScript.
  * No runtime multi-provider: quem chama decide se usa o texto como append ao preset
  * claude_code (Claude via claude-agent-sdk) ou como rawPrompt (outros providers).

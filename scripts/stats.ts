@@ -1,5 +1,5 @@
 // Stats da tabela documents (Neon). Uso: tsx --env-file=.env scripts/stats.ts [prefixoSource]
-import { sql } from '../src/rag/db.ts';
+import { sql } from '../src/anthropic-sdk/ts/rag/db.ts';
 
 async function main() {
   const prefix = process.argv[2] ?? '';

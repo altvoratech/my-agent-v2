@@ -3,7 +3,7 @@
 // — quem escreve/edita é o agente principal (mantém o human-in-the-loop nas mutações).
 // O Claude decide quando delegar pela `description` de cada um.
 //
-// Prompts vivem em src/prompts/subagent-*.md — editáveis sem tocar TypeScript.
+// Prompts vivem em src/anthropic-sdk/ts/prompts/subagent-*.md — editáveis sem tocar TypeScript.
 import type { AgentDefinition } from "@anthropic-ai/claude-agent-sdk";
 import { CONSULTOR_TOOL } from "./consultor.ts";
 import { loadPrompt } from "../prompts/loader.ts";

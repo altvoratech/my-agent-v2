@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { askGuardian } from './guardian.ts';
 import { log } from '../core/logger.ts';
 
-const MANIFEST = join(dirname(fileURLToPath(import.meta.url)), '../../sources/manifest.json');
+const MANIFEST = join(dirname(fileURLToPath(import.meta.url)), '../../../../sources/manifest.json');
 
 /** Nomes dos grupos indexados, lidos do manifesto. `[]` se o arquivo não existir. */
 export function coveredTopics(manifestPath = MANIFEST): string[] {

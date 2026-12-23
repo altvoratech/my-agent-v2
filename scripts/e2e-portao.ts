@@ -136,7 +136,7 @@ async function main(): Promise<void> {
     // import (mesmo padrão de web/server/chat-store.test.ts e do teste de
     // integração do gate).
     const { chatStore, listDelegationAudits, recordDelegationAudit } = await import('../web/server/chat-store.ts');
-    const { buildMainAgentOptions } = await import('../src/agents/main-agent.ts');
+    const { buildMainAgentOptions } = await import('../src/anthropic-sdk/ts/agents/main-agent.ts');
 
     const chat = chatStore.createChat('e2e-portao');
 

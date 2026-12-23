@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { WSClient, ChatMessage } from "./types.js";
 import { AgentSession, type ImagePart, type AskQuestionItem } from "./ai-client.js";
-import { runTester } from "../../src/agents/tester.ts";
+import { runTester } from "../../src/anthropic-sdk/ts/agents/tester.ts";
 import { chatStore } from "./chat-store.js";
 import { saveImages } from "./uploads.js";
 

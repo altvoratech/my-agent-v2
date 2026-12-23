@@ -4,22 +4,22 @@
 // listDelegationAudits. O único dublê é o judgeFn (não queremos chamada de
 // modelo aqui; isso fica no script e2e opt-in scripts/e2e-portao.ts).
 //
-// Fica em web/server porque cruza src/core (o gate) com web/server (o store) —
-// a restrição "src/core não importa de web/" vale para código de produção, não
+// Fica em web/server porque cruza src/anthropic-sdk/ts/core (o gate) com web/server (o store) —
+// a restrição "src/anthropic-sdk/ts/core não importa de web/" vale para código de produção, não
 // para teste.
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 
-vi.mock('../../src/core/logger.ts', () => ({
+vi.mock('../../src/anthropic-sdk/ts/core/logger.ts', () => ({
   log: { info: vi.fn().mockResolvedValue(undefined), warn: vi.fn().mockResolvedValue(undefined), error: vi.fn() },
   logEvents: { emit: vi.fn() },
   LOG_FILE: 'logs/app.jsonl', LOG_FILE_TXT: 'logs/app.log', LOG_DIR: 'logs',
 }));
 
-import type { DelegationAuditInput } from '../../src/core/delegation-gate.ts';
+import type { DelegationAuditInput } from '../../src/anthropic-sdk/ts/core/delegation-gate.ts';
 
-let onPreToolUse: typeof import('../../src/core/hooks.ts')['onPreToolUse'];
-let resetAll: typeof import('../../src/core/turn-tracker.ts')['resetAll'];
-let createDelegationGate: typeof import('../../src/core/delegation-gate.ts')['createDelegationGate'];
+let onPreToolUse: typeof import('../../src/anthropic-sdk/ts/core/hooks.ts')['onPreToolUse'];
+let resetAll: typeof import('../../src/anthropic-sdk/ts/core/turn-tracker.ts')['resetAll'];
+let createDelegationGate: typeof import('../../src/anthropic-sdk/ts/core/delegation-gate.ts')['createDelegationGate'];
 let recordDelegationAudit: typeof import('./chat-store.ts')['recordDelegationAudit'];
 let listDelegationAudits: typeof import('./chat-store.ts')['listDelegationAudits'];
 let chatStore: typeof import('./chat-store.ts')['chatStore'];
@@ -38,9 +38,9 @@ beforeAll(async () => {
   process.env.CHAT_DB = ':memory:';
   // hooks/turn-tracker/delegation-gate não abrem banco nenhum, mas importamos
   // tudo depois de fixar CHAT_DB por consistência com o padrão do repo.
-  ({ onPreToolUse } = await import('../../src/core/hooks.ts'));
-  ({ resetAll } = await import('../../src/core/turn-tracker.ts'));
-  ({ createDelegationGate } = await import('../../src/core/delegation-gate.ts'));
+  ({ onPreToolUse } = await import('../../src/anthropic-sdk/ts/core/hooks.ts'));
+  ({ resetAll } = await import('../../src/anthropic-sdk/ts/core/turn-tracker.ts'));
+  ({ createDelegationGate } = await import('../../src/anthropic-sdk/ts/core/delegation-gate.ts'));
   ({ recordDelegationAudit, listDelegationAudits, chatStore } = await import('./chat-store.ts'));
 });
 

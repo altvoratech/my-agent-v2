@@ -3,7 +3,7 @@
 // política de aprovação (human-in-the-loop). O TRANSPORTE da sessão (MessageQueue +
 // AgentSession, streaming-input mode) fica em web/server/ai-client.ts.
 //
-// Prompts vivem em src/prompts/*.md — editáveis sem tocar TypeScript.
+// Prompts vivem em src/anthropic-sdk/ts/prompts/*.md — editáveis sem tocar TypeScript.
 // No futuro multi-provider: o chamador decide se usa preset+append (Claude)
 // ou rawPrompt string (outros via Vercel AI SDK) sem mudar o conteúdo do .md.
 import { consultorServer, CONSULTOR_TOOL } from './consultor.ts';

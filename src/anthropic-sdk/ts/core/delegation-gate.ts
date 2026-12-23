@@ -158,7 +158,7 @@ export interface DelegationAuditInput {
 }
 
 export interface GateDeps {
-  /** grava a decisão; injetado de fora para não acoplar src/core a web/ */
+  /** grava a decisão; injetado de fora para não acoplar src/anthropic-sdk/ts/core a web/ */
   onAudit?: (row: DelegationAuditInput) => void;
   /** substituível em teste */
   judgeFn?: (tools: string[]) => Promise<JudgeVerdict | null>;
