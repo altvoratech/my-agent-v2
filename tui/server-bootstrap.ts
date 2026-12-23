@@ -53,7 +53,7 @@ async function isUp(timeoutMs = 800): Promise<boolean> {
 
 /**
  * Garante o backend de pé antes de abrir o TUI. Se já está rodando (web ou outra
- * instância), apenas conecta. Senão sobe `tsx --env-file=.env web/server/server.ts`
+ * instância), apenas conecta. Senão sobe `tsx --env-file=.env anthropic-sdk/web/server/server.ts`
  * em background (log no tmpdir do SO), faz polling até responder, e devolve um
  * cleanup que só mata o processo que ESTE TUI iniciou. Cross-platform (Win/Unix).
  *
@@ -63,7 +63,7 @@ export async function ensureServer(): Promise<{ cleanup: () => void; startedByUs
   if (await isUp()) return { cleanup: () => {}, startedByUs: false }
 
   const out = openSync(LOG, "a")
-  spawned = spawn(TSX_BIN, ["--env-file=.env", "web/server/server.ts"], {
+  spawned = spawn(TSX_BIN, ["--env-file=.env", "anthropic-sdk/web/server/server.ts"], {
     cwd: ROOT,
     stdio: ["ignore", out, out],
     detached: false,

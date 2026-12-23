@@ -147,10 +147,10 @@ test("secret", () => {
 
 test("types without the pi installed", () => {
   const r = repo();
-  r.write("src/pi-sdk/package.json", "{}\n"); r.write("a.ts", "export {};\n"); r.git("add", ".");
+  r.write("pi-sdk/package.json", "{}\n"); r.write("a.ts", "export {};\n"); r.git("add", ".");
   const c = r.commit();
   assert.notEqual(c.code, 0);
-  assert.match(c.out, /npm ci --prefix src\/pi-sdk/);
+  assert.match(c.out, /npm ci --prefix pi-sdk/);
   assert.doesNotMatch(c.out, /typecheck/, "sem o pi, os erros de tipo só confundem");
 });
 

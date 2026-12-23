@@ -32,7 +32,7 @@ async function findCredential(): Promise<{ source: string } | null> {
   try {
     // import direto do config-store para reusar a MESMA resolução de credencial
     // que o servidor web usa (env > ~/.config/my-agent/config.json).
-    const { resolveApiKey, syncProviderEnv } = await import('../web/server/config-store.ts');
+    const { resolveApiKey, syncProviderEnv } = await import('../anthropic-sdk/web/server/config-store.ts');
     syncProviderEnv();
     const resolved = resolveApiKey('anthropic');
     if (resolved) return { source: `config (~/.config/my-agent/config.json, via ${resolved.source})` };
@@ -65,7 +65,7 @@ async function assertCredentialOrExit(): Promise<void> {
       '  1. export ANTHROPIC_API_KEY=sk-ant-...\n' +
       '  2. Crie um arquivo .env na raiz do repo com ANTHROPIC_API_KEY=sk-ant-...\n' +
       '  3. Salve a chave em ~/.config/my-agent/config.json (mesmo arquivo usado pelo TUI/web;\n' +
-      '     veja web/server/config-store.ts / tui/config.ts).\n',
+      '     veja anthropic-sdk/web/server/config-store.ts / tui/config.ts).\n',
   );
   process.exit(1);
 }
@@ -133,10 +133,10 @@ async function main(): Promise<void> {
 
   try {
     // Importado DEPOIS de fixar CHAT_DB — o módulo abre o banco em tempo de
-    // import (mesmo padrão de web/server/chat-store.test.ts e do teste de
+    // import (mesmo padrão de anthropic-sdk/web/server/chat-store.test.ts e do teste de
     // integração do gate).
-    const { chatStore, listDelegationAudits, recordDelegationAudit } = await import('../web/server/chat-store.ts');
-    const { buildMainAgentOptions } = await import('../src/anthropic-sdk/ts/agents/main-agent.ts');
+    const { chatStore, listDelegationAudits, recordDelegationAudit } = await import('../anthropic-sdk/web/server/chat-store.ts');
+    const { buildMainAgentOptions } = await import('../anthropic-sdk/agents/main-agent.ts');
 
     const chat = chatStore.createChat('e2e-portao');
 

@@ -4,7 +4,7 @@
 //   tsx --env-file=.env scripts/build-sources-manifest.ts
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { sql } from '../src/anthropic-sdk/ts/rag/db.ts';
+import { sql } from '../anthropic-sdk/rag/db.ts';
 
 // Categorização heurística por prefixo/nome do arquivo. Aproximada — serve só
 // para agrupar o catálogo de forma legível; a verdade é a coluna `source`.

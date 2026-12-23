@@ -8,15 +8,15 @@
 ## Arquitetura
 
 ```
-tela ↔ my-agent-server (Go) ↔ motor/entrada.mjs ↔ pi (npm)
-                                    ↕                └ motor/ponte.ts
+tela ↔ my-agent-server (Go) ↔ core/entrada.mjs ↔ pi (npm)
+                                    ↕                └ core/ponte.ts
                                ciel-policy (Go)
 ```
 
 - Pastas: o papel, depois a linguagem ([ADR 0005](docs/adr/0005-pastas-por-papel-e-linguagem.md)). Experiência em `labs/`.
-- `server/go/`: servidor novo. `server/ts/`: `motor/` e o comando `my-agent`. `src/pi-sdk/`: pi instalado, versão exata.
-- `src/tui-teste/`: TUI nova, em Go. `bubble/` desenha e importa `chat/`, nunca o contrário.
-- Em uso até o fim do porte: `tui/` e `web/client/` (só `/api` e `/ws`), `web/server/` (Express), `src/anthropic-sdk/ts/`.
+- `server/`: servidor novo. `pi-sdk/`: pi instalado, versão exata; `core/` o liga ao servidor; `real.mjs` é o `my-agent`.
+- `labs/go/tui-teste/`: TUI em Go, que o `my-agent` abre hoje. `bubble/` desenha e importa `chat/`, nunca o contrário.
+- `anthropic-sdk/`: o código antigo, com o Express e a web dele em `web/`. Em uso até o fim do porte, como a `tui/` (só `/api` e `/ws`).
 - Antes de mexer em arquivo compartilhado, ver quem depende dele com o `project-map`.
 
 ## Onde está cada coisa
@@ -37,8 +37,9 @@ tela ↔ my-agent-server (Go) ↔ motor/entrada.mjs ↔ pi (npm)
 - Não trocar servidor e tela ao mesmo tempo.
 - Antes de propor ferramenta nova, procurar em `~/projetos/ciel/cmd` e `~/projetos/ciel/.artifacts`.
 - Não alterar `~/projetos/ciel`. Só usar os binários dele.
-- Já existe, não refazer: `ciel-map` (mapa para o agente), `project-map` (mapa para a pessoa), enhancer
-  (`src/anthropic-sdk/ts/agents/enhance.ts`), `/digest` e `ciel-export` (sessões e documentos grandes; não escrever script para isso).
+- Já existe, não refazer: `ciel-map` (mapa para o agente), `project-map`
+  (mapa para a pessoa), enhancer (`anthropic-sdk/agents/enhance.ts`), `/digest` e `ciel-export` (sessões e documentos
+  grandes; não escrever script para isso).
 
 ## Go
 

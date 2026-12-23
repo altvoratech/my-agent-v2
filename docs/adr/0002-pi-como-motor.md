@@ -24,7 +24,7 @@ do original vira trabalho de manutenção.
 4. **O porte é por partes.** O Express e o `claude-agent-sdk` ficam até o servidor Go cobrir tudo,
    e saem juntos no fim. A ordem está no [plano do porte](../porte-go.md).
 5. **A TUI definitiva também será em Go**, com Bubble Tea, e é a última fase. Até lá a `tui/` continua
-   (acrescentado em 2026-12-22, depois do teste em [`src/tui-teste`](../../src/tui-teste/README.md)).
+   (acrescentado em 2026-12-22, depois do teste em [`src/tui-teste`](../../labs/go/tui-teste/README.md)).
 
 ```
 tela ↔ my-agent-server (Go) ↔ motor/entrada.mjs ↔ pi (npm)

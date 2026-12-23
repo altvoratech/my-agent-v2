@@ -49,7 +49,7 @@ O que falta fazer. Marque `[x]` ao terminar e apague o item no commit seguinte; 
 
 ## Decisões da pessoa
 
-- [ ] Lugar das três TUIs (`tui/`, `src/tui-teste/`, `tui-teste/`) e da `bancada.mjs`, depois de escolher qual fica ([ADR 0005](docs/adr/0005-pastas-por-papel-e-linguagem.md)).
+- [ ] Lugar das três TUIs (`tui/`, `labs/go/tui-teste/`, `tui-teste/`) e da `bancada.mjs`, depois de escolher qual fica ([ADR 0005](docs/adr/0005-pastas-por-papel-e-linguagem.md)).
 - [ ] O que portar ou aposentar: guardião e RAG, subagentes, portão de delegação ([lista](docs/porte-go.md#decisão-em-aberto)).
       Portão, prompt, herança e guardião, abaixo, só valem se a peça continuar.
 - [ ] Portão: [cinco escolhas](docs/portao-delegacao.md#decisões-em-aberto). A mais importante é o juiz não segurar o turno.
@@ -64,7 +64,7 @@ O que falta fazer. Marque `[x]` ao terminar e apague o item no commit seguinte; 
 - [ ] Causa do travamento de 1 em 3 do juiz ([contexto](docs/caminho-express.md#dívida-conhecida)).
 - [ ] Catálogo de modelos repetido em três arquivos das telas atuais.
 - [ ] `log.warn` quando a auditoria falha por chave estrangeira.
-- [ ] Tipar os 12 `any` do WebSocket (`web/server/session.ts`, `web/client/lib/api.ts`, `useAgentSocket.ts`).
+- [ ] Tipar os 12 `any` do WebSocket (`anthropic-sdk/web/server/session.ts`, `anthropic-sdk/web/client/lib/api.ts`, `useAgentSocket.ts`).
 - [ ] Trocar os nomes e limpar, depois do Express ([lista](docs/padronizacao.md#nomes-pelo-propósito)).
 - [ ] Tirar os `overrides` de `seroval` e `parse5` quando o OpenTUI atualizar ou sair.
 - [ ] Abrir issues no repositório público; o `CONTRIBUTING.md` já aponta para elas.

@@ -25,8 +25,8 @@ conversa com o modelo e executa as ferramentas. O projeto mantém o controle das
 | Parte | Estado |
 |---|---|
 | Web e terminal atuais | `npm run web` inicia o Express. `npm run tui` usa o servidor na porta 3001 ou inicia o Express se não houver um servidor ativo. |
-| [Servidor Go + pi](server/go/README.md) | Já atende o terminal, com conversas, ferramentas, `/test` e `/digest`. Ainda depende do binário externo `ciel-policy`. |
-| [Terminal em Go com Bubble Tea](src/tui-teste/README.md) | Protótipo com aprovação em lote, perguntas e painel de tarefas. Ainda não substitui a TUI atual. |
+| [Servidor Go + pi](server/README.md) | Já atende o terminal, com conversas, ferramentas, `/test` e `/digest`. Ainda depende do binário externo `ciel-policy`. |
+| [Terminal em Go com Bubble Tea](labs/go/tui-teste/README.md) | Protótipo com aprovação em lote, perguntas e painel de tarefas. Ainda não substitui a TUI atual. |
 
 O que falta: [TODO](TODO.md). O que vem primeiro, e por quê: [porte para Go](docs/porte-go.md). Decisões: [ADRs](docs/adr/README.md).
 
@@ -139,7 +139,7 @@ servidor Go. Os modelos e as ferramentas disponíveis dependem do servidor conec
 <tr><td><b>🎛️ Seletores</b></td><td><b>modelo</b> (<code>Ctrl+M</code>), <b>effort</b> (<code>Ctrl+E</code>) e <b>tema</b> (<code>Ctrl+T</code>, com preview ao vivo) — dialogs com filtro fuzzy; preferências persistem entre sessões</td></tr>
 <tr><td><b>⌨️ Comandos</b></td><td><b>command palette</b> (<code>Ctrl+P</code>) e <b>slash menu</b> (<code>/</code>) com colunas alinhadas, header de atalhos e <code>/exit</code> em destaque; em janela baixa, a lista rola</td></tr>
 <tr><td><b>🔌 Conexão</b></td><td>se o servidor cair, avisa e <b>reconecta sozinho</b>; mensagem que não chegou volta para o campo, sem reenvio automático</td></tr>
-<tr><td><b>🧾 Digest</b></td><td><code>/digest</code> salva um resumo da conversa em HTML (só com o <a href="server/go/README.md">my-agent-server</a>)</td></tr>
+<tr><td><b>🧾 Digest</b></td><td><code>/digest</code> salva um resumo da conversa em HTML (só com o <a href="server/README.md">my-agent-server</a>)</td></tr>
 <tr><td><b>🛡️ Inline</b></td><td>cards de <b>aprovação</b> (Y/N) e de <b>AskUserQuestion</b> direto no fluxo</td></tr>
 <tr><td><b>📊 Layout</b></td><td><b>top bar</b>: identidade (nome · cwd · modelo · effort) · <b>footer</b>: tokens ↓↑ + custo do turno · indicador de estado</td></tr>
 <tr><td><b>🧭 Navegação</b></td><td><code>PgUp/PgDn</code> rolam a conversa · <code>↑↓</code> histórico de input · <code>ESC</code> volta à lista · <code>/exit</code> ou <code>Ctrl+C</code> encerram de forma limpa</td></tr>
@@ -161,22 +161,23 @@ Web ou TUI atual ── /api e /ws ── Express ── Claude Agent SDK
 
 TUI atual ou Bubble Tea ── /api e /ws ── my-agent-server (Go)
                                                 │
-                                         motor/entrada.mjs ── pi
-                                                │             └─ motor/ponte.ts
+                                          core/entrada.mjs ── pi
+                                                │             └─ core/ponte.ts
                                            ciel-policy
 ```
 
-O pi é instalado em versão fixa, sem fork. A extensão `motor/ponte.ts` conecta as ferramentas ao fluxo
+O pi é instalado em versão fixa, sem fork. A extensão `pi-sdk/core/ponte.ts` conecta as ferramentas ao fluxo
 de aprovação do projeto. A [ADR 0002](docs/adr/0002-pi-como-motor.md) explica essa divisão.
 
 ### Estrutura do repositório
 
 ```
-server/
-  go/             Servidor em Go que vai substituir o Express, com o pi como motor (em porte)
-  ts/             A parte em Node dele: motor/ (liga o pi) e o comando my-agent
+server/           Servidor em Go que vai substituir o Express, com o pi como motor (em porte)
+pi-sdk/           Instala o pi em versão exata
+  core/           Liga o pi ao servidor: entrada.mjs (processo) e ponte.ts (extensão)
+  real.mjs        O comando my-agent
 sources/          # docs do Agent SDK em Markdown (ver "Obter as docs")
-src/anthropic-sdk/ts/   O agente sobre o Claude Agent SDK, usado pelo Express
+anthropic-sdk/    O agente sobre o Claude Agent SDK, usado pelo Express
   rag/            # indexador (chunk fence-aware → Jina embed → Neon/pgvector) + retriever
   agents/
     runtime.ts              Base buildAgentOptions — scaffolding comum das options do query()
@@ -194,17 +195,15 @@ src/anthropic-sdk/ts/   O agente sobre o Claude Agent SDK, usado pelo Express
     turn-tracker.ts     Acumula as tools do turno (ignora chamadas de dentro de subagente)
     delegation-gate.ts  Hook Stop — portão de delegação: camada determinística + juiz haiku
     logger.ts     Log JSONL + .log legível + EventEmitter (para a UI)
-src/pi-sdk/       Instala o pi em versão exata
-src/tui-teste/    Protótipo da TUI em Go, com Bubble Tea
-labs/             Experiências, em go/ e ts/: Go com o pi por RPC e exemplos do SDK do pi
-web/
-  server/         Express + WebSocket
-    ai-client.ts  query() do SDK: streaming, effort, canUseTool, hooks
-    session.ts    sessão por chat: streaming (texto/thinking), aprovação, /compact, histórico
-    server.ts     rotas REST + WS, git diff/numstat, /api/enhance, /api/project/info
-    chat-store.ts SQLite: chats, mensagens (texto/thinking), imagens, prompt_examples
-    uploads.ts    persistência das imagens coladas (valida tipo/tamanho/IO)
-  client/         React 18 + Vite + Tailwind 3 (chat, painéis, palette, modais)
+  web/
+    server/         Express + WebSocket
+      ai-client.ts  query() do SDK: streaming, effort, canUseTool, hooks
+      session.ts    sessão por chat: streaming (texto/thinking), aprovação, /compact, histórico
+      server.ts     rotas REST + WS, git diff/numstat, /api/enhance, /api/project/info
+      chat-store.ts SQLite: chats, mensagens (texto/thinking), imagens, prompt_examples
+      uploads.ts    persistência das imagens coladas (valida tipo/tamanho/IO)
+    client/         React 18 + Vite + Tailwind 3 (chat, painéis, palette, modais)
+labs/             Experiências, em go/ e ts/: a TUI em Go (Bubble Tea), Go com o pi por RPC e exemplos do SDK do pi
 tui/              Cliente no terminal — OpenTUI + SolidJS (Bun)
   index.tsx       Entry: ensureServer() → addDefaultParsers(extraParsers) → createCliRenderer → render(<App/>)
   server-bootstrap.ts  Sobe/encerra o backend automaticamente (cross-platform)
@@ -257,7 +256,7 @@ ação do agente
 
 ## 🚀 Setup
 
-**Para usar o pi no terminal**, siga o [guia do servidor Go](server/go/README.md#rodar).
+**Para usar o pi no terminal**, siga o [guia do servidor Go](server/README.md#rodar).
 Ele cobre a instalação do motor, a dependência `ciel-policy` e os testes com modelo falso.
 
 **Para usar o servidor padrão (Express)**, siga as instruções abaixo. Neon e Jina são usados pelo guardião de documentação.
@@ -343,7 +342,7 @@ my-agent-tui /outro/caminho           # ou passe o diretório explicitamente
 
 **Servidor em Go (experimental)** — o TUI sobre o pi, com modelos de vários provedores. Com modelo real,
 por padrão só lê arquivos (`MY_AGENT_TOOLS` libera escrita e comandos), e depende do binário `ciel-policy`, que **ainda não está neste repositório**.
-Como compilar, provar e ligar: [`server/go`](server/go/README.md).
+Como compilar, provar e ligar: [`server`](server/README.md).
 
 **CLI**
 
@@ -364,11 +363,11 @@ npm run e2e:portao     # opt-in: exercita o juiz haiku de verdade (gasta token)
 
 A suíte padrão é determinística e offline por princípio: **nenhum teste chama LLM**. A lógica decisória é
 extraída para função pura (`classifyTurn`, `parseVerdict`, `chunkMarkdown`, `groupConsecutive`) e as
-dependências caras entram por **injeção** (`judgeFn`, `onAudit`) — o mesmo mecanismo que mantém `src/anthropic-sdk/ts/core/`
-livre de `web/`. O que exige modelo real vive num script opt-in, fora do `npm test`.
+dependências caras entram por **injeção** (`judgeFn`, `onAudit`) — o mesmo mecanismo que mantém `anthropic-sdk/core/`
+livre de `anthropic-sdk/web/`. O que exige modelo real vive num script opt-in, fora do `npm test`.
 
 O servidor em Go tem os próprios testes (`go test ./...`) e três provas com modelo falso, descritas no
-[README dele](server/go/README.md#rodar). Ficam fora do `npm test`.
+[README dele](server/README.md#rodar). Ficam fora do `npm test`.
 
 Como rodar cada parte, inclusive em Go: [TESTING.md](TESTING.md).
 
@@ -396,8 +395,8 @@ offline** — sem Neon, sem Jina e sem chave de API. Se a tua contribuição é 
 na UI ou em qualquer função pura, `npm install && npm test` é o ciclo inteiro de desenvolvimento; credencial
 só entra para rodar o agente de verdade.
 
-O [CONTRIBUTING.md](CONTRIBUTING.md) cobre as invariantes do projeto (nenhum teste chama modelo, `src/anthropic-sdk/ts/core/`
-não importa de `web/`, imports com extensão `.ts`), o padrão de commit e onde a ajuda vale mais — hoje, o
+O [CONTRIBUTING.md](CONTRIBUTING.md) cobre as invariantes do projeto (nenhum teste chama modelo, `anthropic-sdk/core/`
+não importa de `anthropic-sdk/web/`, imports com extensão `.ts`), o padrão de commit e onde a ajuda vale mais — hoje, o
 **motor multi-provider** ([ADR 0002](docs/adr/0002-pi-como-motor.md)) e a **cobertura de teste** do RAG
 e do transporte WebSocket.
 

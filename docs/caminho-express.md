@@ -16,19 +16,19 @@ definir agentes.
 
 | Prompt | Onde | Tamanho |
 |---|---|---|
-| Ciel (agente principal) | `src/anthropic-sdk/ts/prompts/ciel.md` | 24 linhas |
-| Subagentes | `src/anthropic-sdk/ts/agents/subagents.ts` (inline) | 6 definições |
-| Juiz do portão | `src/anthropic-sdk/ts/core/delegation-gate.ts` → `JUDGE_SYSTEM` | inline |
-| Guardião | `src/anthropic-sdk/ts/agents/guardian.ts` | inline |
-| Enhancer | `src/anthropic-sdk/ts/agents/enhance.ts` | inline |
-| Tester | `src/anthropic-sdk/ts/agents/tester.ts` → `TESTER_SYSTEM` | inline |
+| Ciel (agente principal) | `anthropic-sdk/prompts/ciel.md` | 24 linhas |
+| Subagentes | `anthropic-sdk/agents/subagents.ts` (inline) | 6 definições |
+| Juiz do portão | `anthropic-sdk/core/delegation-gate.ts` → `JUDGE_SYSTEM` | inline |
+| Guardião | `anthropic-sdk/agents/guardian.ts` | inline |
+| Enhancer | `anthropic-sdk/agents/enhance.ts` | inline |
+| Tester | `anthropic-sdk/agents/tester.ts` → `TESTER_SYSTEM` | inline |
 
-O `loadPrompt()` (`src/anthropic-sdk/ts/prompts/loader.ts`) já separa conteúdo de código e faz
+O `loadPrompt()` (`anthropic-sdk/prompts/loader.ts`) já separa conteúdo de código e faz
 substituição de `{{chave}}`. Só o `ciel.md` usa; o resto é string no `.ts`.
 
 ### O que descobrir antes de mexer
 
-**O `ciel.md` não é o system prompt — é um `append`.** `src/anthropic-sdk/ts/agents/runtime.ts:55-57`:
+**O `ciel.md` não é o system prompt — é um `append`.** `anthropic-sdk/agents/runtime.ts:55-57`:
 
 ```ts
 systemPrompt: spec.rawPrompt
@@ -48,7 +48,7 @@ de ferramenta que o preset carrega — o `ciel.md` hoje é escrito para
 ### Correção que vai junto de qualquer jeito
 
 O `JUDGE_SYSTEM` faz o juiz citar **`Explore`**, mas o subagente deste repo se
-chama **`explorer`** (`src/anthropic-sdk/ts/agents/subagents.ts`). Medido na primeira execução
+chama **`explorer`** (`anthropic-sdk/agents/subagents.ts`). Medido na primeira execução
 real do e2e: a lacuna devolvida foi *"delegue ao Explore"*. Em modo observação é
 cosmético; com `DELEGATION_GATE=on` o modelo recebe instrução para chamar um
 subagente que não existe.
@@ -127,7 +127,7 @@ tocado). A UI está idêntica à de antes: o Radix está **disponível**, não u
 
 **O que já está de pé:**
 
-- `web/client/globals.css` — cascata explícita
+- `anthropic-sdk/web/client/globals.css` — cascata explícita
   `@layer tw-base, radix, tw-components, tw-utilities`, com o Radix importado
   dentro da sua camada. A doc oficial avisa que o Tailwind v3 acrescenta os
   estilos do `@tailwind` **depois** do CSS importado, então o reset de botão do
@@ -135,7 +135,7 @@ tocado). A UI está idêntica à de antes: o Radix está **disponível**, não u
   doc dá (não usar `@tailwind base` / camadas / `postcss-import`), camadas foi a
   escolhida: as outras duas custam algo — sem preflight o CSS atual muda de
   comportamento, e `postcss-import` traz ferramenta nova.
-- `web/client/index.tsx` — `<Theme appearance="light" accentColor="indigo"
+- `anthropic-sdk/web/client/index.tsx` — `<Theme appearance="light" accentColor="indigo"
   grayColor="slate" radius="medium">` na **entrada**, não no `App`, para alcançar
   os portais dos modais. É ali que se ajusta a identidade visual.
 - Verificado no CSS compilado: a diretiva `@layer` na ordem certa, o bloco
@@ -171,19 +171,19 @@ vale repetir para confirmar a taxa. Hipótese: contenção ao criar um segundo
 processo do CLI enquanto o primeiro fecha o turno.
 
 **Catálogo de modelos duplicado em três arquivos.**
-`web/client/components/chat/constants.ts` (`id` + `CONTEXT_WINDOW`),
+`anthropic-sdk/web/client/components/chat/constants.ts` (`id` + `CONTEXT_WINDOW`),
 `tui/data.ts` (`value`), `tui/screens/ChatScreen.tsx` (`MODEL_CTX`, dentro de um
 componente). Só um comentário os mantém em sincronia, e isso já falhou: a
 correção 200k → 1M teve de ser feita duas vezes. Pergunta anterior à unificação:
 **por que a janela de contexto está chumbada no cliente**, se o servidor sabe
-qual modelo instanciou? Restrição: nenhum cliente importa de `src/` hoje, e o
+qual modelo instanciou? Restrição: nenhum cliente importa de `anthropic-sdk/` hoje, e o
 Vite tem `root: "client"`.
 
 **`log.warn` na falha silenciosa de FK.** Um `chatId` inexistente faz o `INSERT`
 em `delegation_audits` lançar; o fail-open engole e a auditoria some sem log.
 
-**Tipar os 12 `any` da camada WS.** `web/server/session.ts`,
-`web/client/lib/api.ts`, `hooks/useAgentSocket.ts`.
+**Tipar os 12 `any` da camada WS.** `anthropic-sdk/web/server/session.ts`,
+`anthropic-sdk/web/client/lib/api.ts`, `hooks/useAgentSocket.ts`.
 
 **Abrir issues no repo público.** O `CONTRIBUTING.md` já aponta para "as issues",
 e hoje esse ponteiro aponta para o vazio. Candidatas com contexto suficiente:

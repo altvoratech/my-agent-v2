@@ -3,6 +3,8 @@ node_modules
 logs/
 web/dist
 web/uploads/
+anthropic-sdk/web/dist
+anthropic-sdk/web/uploads/
 
 # banco local de conversas/imagens/exemplos (criado e migrado automaticamente;
 # contém PII e o WAL incha o histórico) — não versionar.

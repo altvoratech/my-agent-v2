@@ -12,9 +12,9 @@ import (
 	"time"
 )
 
-// Primeiro teste da ideia; o que vale hoje é server/go. Rode a partir desta pasta.
+// Primeiro teste da ideia; o que vale hoje é server. Rode a partir desta pasta.
 var (
-	piCLI, _ = filepath.Abs("../../../src/pi-sdk/node_modules/@earendil-works/pi-coding-agent/dist/cli.js")
+	piCLI, _ = filepath.Abs("../../../pi-sdk/node_modules/@earendil-works/pi-coding-agent/dist/cli.js")
 	politica = filepath.Join(os.Getenv("HOME"), "projetos/ciel/.artifacts/ciel-policy")
 )
 

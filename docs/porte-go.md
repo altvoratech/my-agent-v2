@@ -7,17 +7,17 @@ motor instalado, o servidor passa a ser Go, e o Express só sai quando o servido
 
 | Componente | Onde | Estado |
 |---|---|---|
-| Conversas, projeto, git, modelos, `/ws`, `/digest`, `/test` | `server/go` | ✅ pronto, com provas |
-| `read`, `write`, `bash`, perguntas e plano de tarefas | `server/ts/motor` | ✅ pronto |
+| Conversas, projeto, git, modelos, `/ws`, `/digest`, `/test` | `server` | ✅ pronto, com provas |
+| `read`, `write`, `bash`, perguntas e plano de tarefas | `pi-sdk/core` | ✅ pronto |
 | Aprovação em lote | servidor Go e TUI em Go | ✅ com seleção parcial; a TUI atual e a web ainda perguntam uma por uma |
-| Perguntas, plano e Tester na TUI em Go | `src/tui-teste/bubble` | ✅ pronto; o plano ainda some se o servidor reiniciar (fase 3d) |
-| Níveis de Thinking e códigos de erro na API | `server/go` | ✅ pronto; só a TUI em Go usa |
+| Perguntas, plano e Tester na TUI em Go | `labs/go/tui-teste/bubble` | ✅ pronto; o plano ainda some se o servidor reiniciar (fase 3d) |
+| Níveis de Thinking e códigos de erro na API | `server` | ✅ pronto; só a TUI em Go usa |
 | TUI atual (OpenTUI) no servidor Go | `tui/` | ✅ funciona; sozinha, ainda liga o Express |
-| TUI em Go (Bubble Tea) | `src/tui-teste` | 🟡 o comando `my-agent` a abre em qualquer pasta; [o que falta](../TODO.md#tui-em-go) |
-| Web no servidor Go | `web/client` | ⬜ não testada; o servidor recusa a origem do Vite |
+| TUI em Go (Bubble Tea) | `labs/go/tui-teste` | 🟡 o comando `my-agent` a abre em qualquer pasta; [o que falta](../TODO.md#tui-em-go) |
+| Web no servidor Go | `anthropic-sdk/web/client` | ⬜ não testada; o servidor recusa a origem do Vite |
 | `ciel_map`, enhancer, providers, uploads, MCP e delegação | — | ⬜ pendente |
 | `ciel-policy` neste repositório | — | ⬜ pendente; **sem ele, quem clona não roda o servidor Go** |
-| Express e SDK da Anthropic | `web/server`, `src/anthropic-sdk/ts/agents`, `src/anthropic-sdk/ts/core` | 🔵 caminho padrão até a fase 4 |
+| Express e SDK da Anthropic | `anthropic-sdk` | 🔵 caminho padrão até a fase 4 |
 
 ## Ordem
 
@@ -35,19 +35,19 @@ depois dele.
 | **3c. Providers e uploads** | `/api/providers` e imagens coladas | 3b |
 | **3d. Acertos** | effort, listas de conversa, plano, banco antigo | — |
 | **3e. MCP e delegação** | desenhar antes, em uma ADR | 1 e 3a |
-| **4. Tirar o Express** | remover `web/server` e o SDK da Anthropic | todas as anteriores e a [decisão em aberto](#decisão-em-aberto) |
+| **4. Tirar o Express** | remover `anthropic-sdk/` | todas as anteriores e a [decisão em aberto](#decisão-em-aberto) |
 | **5. TUI definitiva** | promover o protótipo em Go | 4 |
 
 ### 1. `ciel_map`
 
-- Declarar a ferramenta em `motor/ponte.ts`, como já é feito com `tasklist`, e incluí-la na lista de
-  `motor/entrada.mjs`.
+- Declarar a ferramenta em `pi-sdk/core/ponte.ts`, como já é feito com `tasklist`, e incluí-la na lista de
+  `pi-sdk/core/entrada.mjs`.
 - Um subcomando do `my-agent-server` conversa com o `ciel-map` por entrada e saída padrão, com prazo por consulta.
 - **Pronto quando:** com modelo falso, a consulta `overview` responde; sem o programa, a ferramenta não aparece.
 
 ### 2. Enhancer
 
-- Portar `src/anthropic-sdk/ts/agents/enhance.ts`: as mesmas instruções e os 5 últimos pares de `prompt_examples`. O `/ws` do
+- Portar `anthropic-sdk/agents/enhance.ts`: as mesmas instruções e os 5 últimos pares de `prompt_examples`. O `/ws` do
   servidor Go já grava os pares; falta a rota.
 - Rodar em um motor à parte, sem ferramentas, como o `/test`.
 - **Pronto quando:** com modelo falso, a resposta tem os mesmos campos do Express, os pares chegam ao modelo e
@@ -55,7 +55,7 @@ depois dele.
 
 ### 3a. Política neste repositório
 
-- Trazer o código do `ciel-policy` e passar para ele a trava de leitura que hoje está em `motor/entrada.mjs`.
+- Trazer o código do `ciel-policy` e passar para ele a trava de leitura que hoje está em `pi-sdk/core/entrada.mjs`.
 - **Pronto quando:** um clone limpo compila e passa nas provas sem `CIEL_DIR`, e as três provas rodam na
   [CI](padronizacao.md#ci).
 
@@ -85,23 +85,23 @@ Independentes entre si; cada um entra com a sua verificação.
 
 ### 4. Tirar o Express e o SDK
 
-- Trocar o servidor que `tui/server-bootstrap.ts` liga, depois remover `web/server` e a dependência.
+- Trocar o servidor que `tui/server-bootstrap.ts` liga, depois remover `anthropic-sdk/` e a dependência.
 - **Pronto quando:** `git grep anthropic-ai` só acha registro histórico e as provas não precisam mais do Express
   para comparar.
 - Depois, a [troca de nomes e a limpeza](padronizacao.md#nomes-pelo-propósito).
 
 ### 5. TUI definitiva
 
-- **Pronta quando:** faz tudo o que a `tui/` faz hoje, e só então a `tui/` sai. O `src/tui-teste` passa a se chamar
-  `src/my-agent-tui` ([nomes](padronizacao.md#nomes-pelo-propósito)).
+- **Pronta quando:** faz tudo o que a `tui/` faz hoje, e só então a `tui/` sai. O lugar dela sai da escolha
+  entre a TUI em Go e a do pi ([TODO](../TODO.md#decisões-da-pessoa)).
 
 ## Decisão em aberto
 
 Estas peças só existem no caminho do Express. Antes da fase 4, cada uma precisa ser portada ou aposentada:
 
-- guardião e RAG (`src/anthropic-sdk/ts/agents/guardian.ts`, `consultor.ts`, `src/anthropic-sdk/ts/rag`);
-- subagentes (`src/anthropic-sdk/ts/agents/subagents.ts`);
-- portão de delegação (`src/anthropic-sdk/ts/core/delegation-gate.ts`);
+- guardião e RAG (`anthropic-sdk/agents/guardian.ts`, `consultor.ts`, `anthropic-sdk/rag`);
+- subagentes (`anthropic-sdk/agents/subagents.ts`);
+- portão de delegação (`anthropic-sdk/core/delegation-gate.ts`);
 - `guard.ts`, cujo papel no servidor Go é da política.
 
 ## Como conferir

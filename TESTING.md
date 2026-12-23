@@ -12,12 +12,12 @@ de push faz ([hooks](CONTRIBUTING.md#hooks)). Uma parte só: `bash scripts/check
 |---|---|---|
 | raiz (TypeScript) | `npm test` e `npm run typecheck` | segundos |
 | `scripts/` | `node --test scripts/*.test.mjs` | segundos |
-| `server/go` | `go vet ./... && go test -race ./...` | segundos |
-| raiz (provas) | `(cd server/go && go build -o bin/my-agent-server .)`, depois `node testes/ts/prova.mjs`, `node testes/ts/prova-api.mjs` e `node testes/ts/prova-ws.mjs` | uns 40 s, ao mesmo tempo |
-| `src/tui-teste` | `gofmt -l . && go vet ./... && go test -race ./...` | uns 10 s |
+| `server` | `go vet ./... && go test -race ./...` | segundos |
+| raiz (provas) | `(cd server && go build -o bin/my-agent-server .)`, depois `node testes/ts/prova.mjs`, `node testes/ts/prova-api.mjs` e `node testes/ts/prova-ws.mjs` | uns 40 s, ao mesmo tempo |
+| `labs/go/tui-teste` | `gofmt -l . && go vet ./... && go test -race ./...` | uns 10 s |
 
 As três provas são independentes e podem rodar ao mesmo tempo. Elas precisam do `ciel-policy`
-([o que o servidor pede](server/go/README.md#rodar)).
+([o que o servidor pede](server/README.md#rodar)).
 
 O hook de commit roda o que cobre a pasta que mudou. As provas, não: mudou o servidor, rode as três.
 
@@ -43,7 +43,7 @@ Só a biblioteca padrão do Go (`testing`, `httptest`, `go/parser`). Não acresc
 Mudou o desenho de propósito? Regrave e **leia o diff** antes do commit:
 
 ```sh
-cd src/tui-teste
+cd labs/go/tui-teste
 go test ./bubble -run TestScreens -update
 git diff bubble/testdata
 ```
@@ -55,7 +55,7 @@ Os arquivos não guardam cor. Uma cena nova entra em `scenes`, em `bubble/tela_t
 O `go test` comum só repete os casos guardados. Para procurar novos, um alvo por vez:
 
 ```sh
-cd src/tui-teste
+cd labs/go/tui-teste
 go test ./bubble -run xxx -fuzz 'FuzzScreen$' -fuzztime 30s -fuzzminimizetime 1x
 ```
 
@@ -67,7 +67,7 @@ faça commit do arquivo, que vira teste permanente.
 ## Desempenho
 
 ```sh
-cd src/tui-teste
+cd labs/go/tui-teste
 go test ./bubble -run xxx -bench . -benchmem -count 4
 ```
 
@@ -77,7 +77,7 @@ Compare na mesma máquina, antes e depois. Piora acima de 10% precisa de motivo.
 ## Conferir a tela à mão
 
 ```sh
-cd src/tui-teste
+cd labs/go/tui-teste
 go build -o bin/ ./bubble && node bancada.mjs bubble
 ```
 
@@ -94,7 +94,7 @@ go build -o bin/ ./bubble && node bancada.mjs bubble
 
 Gasta da sua conta. Um agente só roda com autorização da pessoa.
 
-- `node bancada.mjs bubble real [pasta]`, em `src/tui-teste`
+- `node bancada.mjs bubble real [pasta]`, em `labs/go/tui-teste`
 - `npm run e2e:portao`, na raiz
 
 ## Regras

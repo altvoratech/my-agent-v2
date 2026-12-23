@@ -43,6 +43,6 @@ São em Node, mas provam o servidor em Go com o pi de verdade e o modelo falso (
 
 **Lógica testável é extraída para função pura.** `classifyTurn`, `parseVerdict`, `chunkMarkdown`, `groupConsecutive` — todas puras, todas testadas sem mock. Quando algo é difícil de testar, o sinal é que a fronteira está no lugar errado.
 
-**Dependência entra por injeção, não por import.** O portão recebe `judgeFn` e `onAudit` como parâmetros. Isso é o que permite testar a orquestração inteira sem banco e sem modelo — e é também o que mantém `src/anthropic-sdk/ts/core/` livre de `web/`.
+**Dependência entra por injeção, não por import.** O portão recebe `judgeFn` e `onAudit` como parâmetros. Isso é o que permite testar a orquestração inteira sem banco e sem modelo — e é também o que mantém `anthropic-sdk/core/` livre de `web/`.
 
 **Teste que passaria com a implementação errada não é teste.** Dois casos assim foram encontrados e corrigidos nesta sessão — ver [o-que-falhou.md](o-que-falhou.md).

@@ -18,14 +18,14 @@ const espera = async (p, re) => { for (let i = 0; i < 150; i++) { const m = p.tx
 let falhas = 0, n = 0;
 try {
   const porta = 20000 + Math.floor(Math.random() * 20000);
-  const E = await espera(liga(join(RAIZ, "node_modules/.bin/tsx"), [join(RAIZ, "web/server/server.ts")], { PORT: String(porta), CHAT_DB: `${S}/a.db`, DATABASE_URL: "postgres://x:x@127.0.0.1:1/x" }), /(http:\/\/localhost:\d+)/);
+  const E = await espera(liga(join(RAIZ, "node_modules/.bin/tsx"), [join(RAIZ, "anthropic-sdk/web/server/server.ts")], { PORT: String(porta), CHAT_DB: `${S}/a.db`, DATABASE_URL: "postgres://x:x@127.0.0.1:1/x" }), /(http:\/\/localhost:\d+)/);
   const db = new Database(`${S}/a.db`), u = i => `00000000-0000-4000-8000-00000000000${i}`;
   for (let i = 1; i < 4; i++) db.prepare("INSERT INTO chats(id,title,createdAt,updatedAt,cwd) VALUES(?,?,?,?,?)").run(u(i), `Conversa ${i}`, "2026-01-01T00:00:00.000Z", `2026-01-0${i}T00:00:00.000Z`, i === 2 ? null : R);
   const msg = db.prepare("INSERT INTO messages(id,chatId,role,content,timestamp,images,agentName) VALUES(?,?,?,?,?,?,?)");
   msg.run("m1", u(1), "user", "olá <b>&", "2026-01-01T00:00:01.000Z", '["/uploads/x.png"]', null); msg.run("z", u(1), "thinking", "pensa", "2026-01-01T00:00:02.000Z", null, null); msg.run("b", u(1), "assistant", "oi", "2026-01-01T00:00:02.000Z", null, "Ciel");
   for (const [p, t] of [[R, "3"], [`${S}/solta`, "4"], [`${S}/sumiu`, "5"]]) db.prepare("INSERT INTO recent_projects VALUES(?,?)").run(p, `2026-01-0${t}T00:00:00.000Z`);
   db.exec(`VACUUM INTO '${S}/b.db'`); db.close();
-  const G = await espera(liga(join(AQUI, "../../server/go/bin/my-agent-server"), ["-db", `${S}/b.db`], { MY_AGENT_DIR: `${S}/perfil` }), /(http:\/\/\S+)/);
+  const G = await espera(liga(join(AQUI, "../../server/bin/my-agent-server"), ["-db", `${S}/b.db`], { MY_AGENT_DIR: `${S}/perfil` }), /(http:\/\/\S+)/);
   const pede = async (base, metodo, rota, corpo) => { const r = await fetch(base + rota, { method: metodo, headers: corpo ? { "Content-Type": "application/json" } : {}, body: corpo && JSON.stringify(corpo), signal: AbortSignal.timeout(15000) }); return { status: r.status, corpo: await r.json() }; };
   // Só o que é aleatório ou mensagem de erro do sistema fica de fora da comparação.
   const novo = r => { const c = structuredClone(r); if (c.status === 200 && c.corpo?.error) c.corpo.error = "(erro)"; for (const o of [c.corpo].flat()) if (o?.updatedAt > "2026-02") { o.updatedAt = "(agora)"; if (o.createdAt > "2026-02") { o.createdAt = "(agora)"; o.id = "(novo)"; } } return c; };

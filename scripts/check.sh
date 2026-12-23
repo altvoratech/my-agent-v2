@@ -54,7 +54,7 @@ modules() { mapfile -d '' -t MODS < <(git ls-files -z -- go.mod '*/go.mod'); MOD
 leave_git() { unset $(git rev-parse --local-env-vars); }
 
 types() {
-  [[ ! -f src/pi-sdk/package.json || -d src/pi-sdk/node_modules ]] || { fail "faltam os tipos do pi: npm ci --prefix src/pi-sdk"; return; }
+  [[ ! -f pi-sdk/package.json || -d pi-sdk/node_modules ]] || { fail "faltam os tipos do pi: npm ci --prefix pi-sdk"; return; }
   run . npm run --silent typecheck
 }
 

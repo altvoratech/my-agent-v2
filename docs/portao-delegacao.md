@@ -1,8 +1,8 @@
 # Portão de delegação
 
 **Status:** fase 1 implementada · default = **observação** (grava, não bloqueia)
-**Código:** `src/anthropic-sdk/ts/core/delegation-gate.ts` · `src/anthropic-sdk/ts/core/turn-tracker.ts`
-**Registro:** tabela `delegation_audits` em `web/server/chat-store.ts`
+**Código:** `anthropic-sdk/core/delegation-gate.ts` · `anthropic-sdk/core/turn-tracker.ts`
+**Registro:** tabela `delegation_audits` em `anthropic-sdk/web/server/chat-store.ts`
 
 Este documento explica **por que** o portão existe e como ele decide. O que a
 suíte prova sobre ele está em [`testes/`](../testes/).
@@ -12,13 +12,13 @@ suíte prova sobre ele está em [`testes/`](../testes/).
 ## O problema, medido
 
 O agente principal deste repositório orquestra subagentes especialistas
-(`src/anthropic-sdk/ts/agents/subagents.ts`). Um deles, o `explorer`, é **read-only** (`Read`,
+(`anthropic-sdk/agents/subagents.ts`). Um deles, o `explorer`, é **read-only** (`Read`,
 `Glob`, `Grep`) e roda em **haiku**. Ele existe justamente para absorver
 investigação de código.
 
 Medição sobre `logs/app.jsonl` — período de 04 a 10 de julho de 2026, **323
 chamadas de tool**, todas de sessões do agente principal (os eventos
-`tool.pre`/`tool.post` só são emitidos por `src/anthropic-sdk/ts/core/hooks.ts`, usado apenas por
+`tool.pre`/`tool.post` só são emitidos por `anthropic-sdk/core/hooks.ts`, usado apenas por
 `main-agent.ts` e `tester.ts`):
 
 ```

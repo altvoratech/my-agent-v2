@@ -39,7 +39,7 @@ O setup completo das credenciais e do banco está no [README](README.md#-setup).
 ## Rodando cada superfície
 
 ```bash
-npm run web         # web chat: server (3001) + Vite (5173) → http://localhost:5173
+npm run web         # web chat antigo: server (3001) + Vite (5173) → http://localhost:5173
 npm run tui         # TUI no terminal — requer Bun; sobe o backend sozinho
 npm run ask "..."   # CLI: uma pergunta às docs (guardião + RAG)
 npm run typecheck   # tsc do servidor, da web e do TUI
@@ -57,7 +57,7 @@ Uma vez por clone:
 
 ```bash
 git config core.hooksPath .githooks
-npm ci --prefix src/pi-sdk   # o typecheck lê os tipos do pi
+npm ci --prefix pi-sdk   # o typecheck lê os tipos do pi
 ```
 
 | Quando | Confere | Leva |
@@ -91,7 +91,8 @@ Para arquivo **novo**. Os atuais mudam depois do Express ([lista](docs/padroniza
 
 O nome diz o que o arquivo faz, não a tecnologia nem a fase em que nasceu.
 
-Pasta nova diz o papel e depois a linguagem: `server/go`, `server/ts`. Experiência vai para `labs/go` ou `labs/ts`
+Pasta nova diz o papel e depois a linguagem: `labs/go`, `labs/ts`. Com uma linguagem só,
+não precisa da subpasta. Experiência vai para `labs/go` ou `labs/ts`
 ([ADR 0005](docs/adr/0005-pastas-por-papel-e-linguagem.md)).
 
 ---
@@ -115,7 +116,7 @@ mock.
 Banco, modelo e I/O chegam como parâmetro. É o que permite testar a orquestração
 inteira sem infraestrutura.
 
-**4. `src/anthropic-sdk/ts/core/` não importa de `web/`.**
+**4. `anthropic-sdk/core/` não importa de `anthropic-sdk/web/`.**
 O núcleo (guard, hooks, logger) é usado pelo servidor web, pelo TUI e pela CLI.
 A dependência aponta numa direção só.
 
@@ -137,11 +138,11 @@ você acha que está — isso já aconteceu duas vezes neste repositório.
 ## Segurança
 
 O agente lê, escreve e executa comandos na máquina de quem o roda. Duas camadas
-seguram isso: o **guard hook** (`src/anthropic-sdk/ts/core/guard.ts`), que veta o destrutivo
+seguram isso: o **guard hook** (`anthropic-sdk/core/guard.ts`), que veta o destrutivo
 automaticamente, e o **`canUseTool`**, que pede confirmação humana antes de cada
 escrita ou comando.
 
-Alterações em `src/anthropic-sdk/ts/core/guard.ts` são revisadas com rigor extra, e nenhuma
+Alterações em `anthropic-sdk/core/guard.ts` são revisadas com rigor extra, e nenhuma
 liberação entra sem teste que a cubra. Se um PR precisa afrouxar o guard para
 funcionar, o desenho provavelmente está errado — abra uma issue antes de
 escrever o código.
@@ -196,8 +197,8 @@ as direções. Duas observações honestas sobre elas:
   servidor em Go ([ADR 0002](docs/adr/0002-pi-como-motor.md), [plano](docs/porte-go.md)). Ainda depende de um
   binário que não está neste repositório; abra uma issue antes de começar.
 - **Cobertura de teste** é a lacuna mais fácil de atacar e a de retorno mais
-  imediato: o RAG (`src/anthropic-sdk/ts/agents/guardian.ts`, `consultor.ts`) e o transporte
-  WebSocket (`web/server/session.ts`, `ai-client.ts`) não têm teste nenhum.
+  imediato: o RAG (`anthropic-sdk/agents/guardian.ts`, `consultor.ts`) e o transporte
+  WebSocket (`anthropic-sdk/web/server/session.ts`, `ai-client.ts`) não têm teste nenhum.
 
 Dúvida sobre escopo ou direção? Abra uma issue. Perguntar custa menos que
 escrever código que não vai entrar.

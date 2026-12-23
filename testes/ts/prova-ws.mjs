@@ -16,7 +16,7 @@ writeFileSync(`${P}/models.json`, JSON.stringify({ providers: { falso: { baseUrl
 writeFileSync(`${P}/settings.json`, JSON.stringify({ defaultProvider: "falso", defaultModel: MODELO }));
 const dorme = ms => new Promise(r => setTimeout(r, ms));
 let p, log = "";
-const liga = async (porta, ...mais) => { let u; p = spawn(join(AQUI, process.env.BIN ?? "../../server/go/bin/my-agent-server"), ["-port", String(porta), ...mais], { cwd: A, env: { PATH: process.env.PATH, HOME: `${S}/casa`, TMPDIR: `${S}/tmp`, CIEL_DIR: CIEL, MY_AGENT_DIR: P, PI_OFFLINE: "1", TESTE_API_KEY: "chave-que-nao-pode-sair" }, stdio: ["ignore", "pipe", "pipe"] });
+const liga = async (porta, ...mais) => { let u; p = spawn(join(AQUI, process.env.BIN ?? "../../server/bin/my-agent-server"), ["-port", String(porta), ...mais], { cwd: A, env: { PATH: process.env.PATH, HOME: `${S}/casa`, TMPDIR: `${S}/tmp`, CIEL_DIR: CIEL, MY_AGENT_DIR: P, PI_OFFLINE: "1", TESTE_API_KEY: "chave-que-nao-pode-sair" }, stdio: ["ignore", "pipe", "pipe"] });
   p.stdout.on("data", d => u ??= String(d).trim()); p.stderr.on("data", d => log += d); for (let i = 0; !u && i < 50 && p.exitCode === null; i++) await dorme(100); if (!u) throw new Error("não subiu: " + log.slice(-300)); return u.replace("127.0.0.1", "localhost"); };
 const desliga = () => new Promise(r => { if (p.exitCode !== null) return r(); p.on("exit", r); p.kill("SIGTERM"); });
 const acaba = async c => { await desliga(); m.close(); m.closeAllConnections(); rmSync(S, { recursive: true, force: true }); process.exit(c); };

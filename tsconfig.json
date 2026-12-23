@@ -1,6 +1,6 @@
 {
   // Servidor + libs (rodam via tsx, ESM NodeNext). O cliente tem o seu próprio
-  // tsconfig (web/client) porque é compilado pelo Vite (resolução de bundler).
+  // tsconfig (anthropic-sdk/web/client) porque é compilado pelo Vite (resolução de bundler).
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2022"],
@@ -14,13 +14,13 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "types": ["node"],
-    // Quem carrega motor/ponte.ts é o próprio pi, que já traz os pacotes. Os exemplos de labs/ usam os mesmos.
+    // Quem carrega core/ponte.ts é o próprio pi, que já traz os pacotes. Os exemplos de labs/ usam os mesmos.
     "paths": {
-      "@earendil-works/pi-coding-agent": ["./src/pi-sdk/node_modules/@earendil-works/pi-coding-agent/dist/index.d.ts"],
-      "@earendil-works/pi-ai/compat": ["./src/pi-sdk/node_modules/@earendil-works/pi-ai/dist/compat.d.ts"],
-      "typebox": ["./src/pi-sdk/node_modules/typebox/build/index.d.mts"]
+      "@earendil-works/pi-coding-agent": ["./pi-sdk/node_modules/@earendil-works/pi-coding-agent/dist/index.d.ts"],
+      "@earendil-works/pi-ai/compat": ["./pi-sdk/node_modules/@earendil-works/pi-ai/dist/compat.d.ts"],
+      "typebox": ["./pi-sdk/node_modules/typebox/build/index.d.mts"]
     }
   },
-  "include": ["src", "server", "labs", "web/server"],
-  "exclude": ["node_modules", "web/dist", "dist"]
+  "include": ["anthropic-sdk", "pi-sdk", "labs"],
+  "exclude": ["node_modules", "dist", "anthropic-sdk/web/client", "anthropic-sdk/web/dist"]
 }

@@ -27,8 +27,8 @@ The runtime example shows how to build a recreate function that closes over proc
 ## Running
 
 ```bash
-npm ci --prefix src/pi-sdk                                           # once
-ln -s ../../../src/pi-sdk/node_modules labs/ts/pi-sdk/node_modules   # once; Git ignores it
+npm ci --prefix pi-sdk                                           # once
+ln -s ../../../pi-sdk/node_modules labs/ts/pi-sdk/node_modules   # once; Git ignores it
 node labs/ts/pi-sdk/15-ciel-policy.ts
 ```
 

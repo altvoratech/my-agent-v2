@@ -7,7 +7,7 @@ O que falta depois da [ADR 0004](adr/0004-verificacoes-e-nomes.md). Cada parte t
 |---|---|---|
 | Hooks, `scripts/check.sh` e regra de nomes | antes do `ciel_map` | ✅ |
 | [CI](#ci) | logo depois do `ciel_map` | ⬜ |
-| A TUI liga o servidor ([como funciona](../src/tui-teste/README.md)) | adiantada, antes do `ciel_map` | ✅ |
+| A TUI liga o servidor ([como funciona](../labs/go/tui-teste/README.md)) | adiantada, antes do `ciel_map` | ✅ |
 | [Nomes pelo propósito](#nomes-pelo-propósito) | fases 4 e 5 | ⬜ |
 | [Limpeza](#limpeza) | fases 4 e 5 | ⬜ |
 
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: { go-version-file: server/go/go.mod, cache-dependency-path: '**/go.sum' }
+        with: { go-version-file: server/go.mod, cache-dependency-path: '**/go.sum' }
       - run: bash scripts/check.sh go
   ts:
     runs-on: ubuntu-latest
@@ -43,12 +43,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: { go-version-file: server/go/go.mod, cache: false } # os testes dos hooks usam Go
+        with: { go-version-file: server/go.mod, cache: false } # os testes dos hooks usam Go
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version: 24.22.0, cache: npm, cache-dependency-path: '**/package-lock.json' }
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm rebuild better-sqlite3 esbuild
-      - run: npm ci --ignore-scripts --no-audit --no-fund --prefix src/pi-sdk # o tsc lê os tipos do pi
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefix pi-sdk # o tsc lê os tipos do pi
       - run: bash scripts/check.sh ts
   security:
     runs-on: ubuntu-latest
@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false, fetch-depth: 0 }
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: { go-version-file: server/go/go.mod, cache-dependency-path: '**/go.sum' }
+        with: { go-version-file: server/go.mod, cache-dependency-path: '**/go.sum' }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version: 24.22.0 }
       - run: bash scripts/check.sh security
@@ -77,13 +77,12 @@ Um commit por linha, só com `git mv` e referências, sem mudar comportamento.
 
 | Hoje | Vira | Porque ele… |
 |---|---|---|
-| `src/tui-teste/` | `src/my-agent-tui/` | deixa de ser teste na fase 5; faz par com `my-agent-server` |
 | `bubble/` | `screen/` | desenha a tela; Bubble Tea é detalhe |
 | `bancada.mjs` | `playground.mjs` | abre a TUI com modelo falso para conferir à mão; perde o modo `real`, coberto pelo comando `my-agent` |
 | `modelo.mjs` | `fake-model.mjs` | é o modelo falso |
 | `prova.mjs`, `prova-api.mjs`, `prova-ws.mjs` | `e2e-engine.mjs`, `e2e-api.mjs`, `e2e-ws.mjs` | provam motor, rotas e `/ws` de ponta a ponta |
 | `real.mjs` | `my-agent.mjs` | é o comando `my-agent` da pessoa |
-| `motor/entrada.mjs`, `motor/ponte.ts` | `engine/entry.mjs`, `engine/bridge.ts` | entrada do motor e extensão do pi |
+| `pi-sdk/core/entrada.mjs`, `ponte.ts` | `entry.mjs`, `bridge.ts` | entrada do motor e extensão do pi |
 | opções `-motor`, `-modelo` do servidor | `-engine`, `-model` | iguais às da TUI |
 | servidor: `conversas`, `modelos`, `problemas`, `projeto`, `registro` | `api_chats`, `models`, `problems`, `project`, `journal` | `chats.go` já existe; se a 3d juntar as duas listas, `api_chats` some |
 | tela: `aprovacao`, `codigo`, `ferramentas`, `janela`, `pergunta`, `tema`; testes `servidor`, `tela` | `approval`, `code`, `tools`, `window`, `question`, `theme`; `server`, `screen` | — |

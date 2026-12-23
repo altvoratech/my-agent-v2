@@ -1,5 +1,5 @@
 // Copiado do pi (packages/tui/src/fuzzy.ts), sem mudanças na lógica.
-// MIT License, Copyright (c) 2026 Earendil Inc. — texto completo em src/pi-sdk/LICENSE.
+// MIT License, Copyright (c) 2026 Earendil Inc. — texto completo em pi-sdk/LICENSE.
 /**
  * Fuzzy matching utilities.
  * Matches if all query characters appear in order (not necessarily consecutive).

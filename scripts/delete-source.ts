@@ -1,6 +1,6 @@
 // Remove todos os chunks de uma `source` da tabela documents (Neon).
 // Uso: tsx --env-file=.env scripts/delete-source.ts <source>
-import { sql } from '../src/anthropic-sdk/ts/rag/db.ts';
+import { sql } from '../anthropic-sdk/rag/db.ts';
 
 async function main() {
   const source = process.argv[2];

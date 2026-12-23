@@ -3,7 +3,7 @@
 O que cada pacote prova, em 2026-12-22. Como rodar, telas de referência e fuzz: [TESTING.md](../../TESTING.md). A
 contagem sai de `go test -list . ./...`, na pasta do módulo.
 
-## Servidor (`server/go`)
+## Servidor (`server`)
 
 | Pacote | Testes | Prova |
 |---|---|---|
@@ -19,7 +19,7 @@ contagem sai de `go test -list . ./...`, na pasta do módulo.
 
 Sem teste próprio: `internal/exporthtml` (modelos do HTML) e `internal/session` (tipos).
 
-## TUI (`src/tui-teste`)
+## TUI (`labs/go/tui-teste`)
 
 | Pacote | Testes | Prova |
 |---|---|---|

@@ -20,13 +20,13 @@
     "my-agent-tui": "bin/my-agent-tui"
   },
   "scripts": {
-    "ask": "tsx --env-file=.env src/anthropic-sdk/ts/agents/guardian-of-library.ts",
-    "index": "tsx --env-file=.env src/anthropic-sdk/ts/rag/index.ts",
-    "typecheck": "tsc -p tsconfig.json && tsc -p web/client/tsconfig.json && tsc -p tui/tsconfig.json --noEmit",
+    "ask": "tsx --env-file=.env anthropic-sdk/agents/guardian-of-library.ts",
+    "index": "tsx --env-file=.env anthropic-sdk/rag/index.ts",
+    "typecheck": "tsc -p tsconfig.json && tsc -p anthropic-sdk/web/client/tsconfig.json && tsc -p tui/tsconfig.json --noEmit",
     "check": "bash scripts/check.sh push",
     "web": "concurrently -n server,client -c green,cyan \"npm:web:server\" \"wait-on http://localhost:3001 && npm run web:client\"",
-    "web:server": "tsx --env-file=.env web/server/server.ts",
-    "web:client": "cd web && vite",
+    "web:server": "tsx --env-file=.env anthropic-sdk/web/server/server.ts",
+    "web:client": "cd anthropic-sdk/web && vite",
     "tui": "bun tui/index.tsx",
     "test": "vitest run",
     "test:watch": "vitest",

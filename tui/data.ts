@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js"
 
-// Modelos e efforts — espelham o webchat (web/client/components/chat/constants.ts)
+// Modelos e efforts — espelham o webchat (anthropic-sdk/web/client/components/chat/constants.ts)
 // e o que o backend aceita no WSChatMessage.
 
 export const MODELS = [
