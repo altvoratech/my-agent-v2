@@ -20,6 +20,6 @@
       "typebox": ["./src/pi-sdk/node_modules/typebox/build/index.d.mts"]
     }
   },
-  "include": ["src", "web/server"],
+  "include": ["src", "server", "web/server"],
   "exclude": ["node_modules", "web/dist", "dist"]
 }

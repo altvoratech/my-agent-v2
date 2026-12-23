@@ -1,6 +1,6 @@
 // Fica entre o ciel-server e o pi puro. Traduz só o que o pi não tem.
 import { spawn } from "node:child_process"; import { createInterface } from "node:readline"; import { homedir } from "node:os"; import { join } from "node:path";
-const PI = join(import.meta.dirname, "../../pi-sdk/node_modules/@earendil-works/pi-coding-agent/dist/rpc-entry.js");
+const PI = join(import.meta.dirname, "../../../src/pi-sdk/node_modules/@earendil-works/pi-coding-agent/dist/rpc-entry.js");
 const POL = join(process.env.CIEL_DIR ?? join(homedir(), "projetos/ciel"), ".artifacts/ciel-policy");
 import { existsSync, realpathSync } from "node:fs"; import { sep } from "node:path";
 // Resolve o caminho como o próprio read do pi (~, file://, acentos), para a trava olhar o mesmo arquivo.

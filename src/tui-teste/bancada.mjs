@@ -15,7 +15,7 @@ if (real) {
   // Só estas variáveis passam, como no real.mjs: chave de API esquecida no terminal geraria cobrança.
   const env = Object.fromEntries(["PATH", "HOME", "USER", "LANG", "TMPDIR", "CIEL_DIR"].filter(k => process.env[k]).map(k => [k, process.env[k]]));
   Object.assign(env, { PI_CODING_AGENT_DIR: PERFIL, MY_AGENT_DIR: PERFIL, PI_OFFLINE: "1", LOG_DIR: S, MY_AGENT_TOOLS: process.env.MY_AGENT_TOOLS ?? "read,ask_question" });
-  const s = spawn(join(AQUI, "../my-agent-server/bin/my-agent-server"), ["-port", "0", "-db", join(S, "chat.db")], { cwd: D, env, stdio: ["ignore", "pipe", "ignore"] });
+  const s = spawn(join(AQUI, "../../server/go/bin/my-agent-server"), ["-port", "0", "-db", join(S, "chat.db")], { cwd: D, env, stdio: ["ignore", "pipe", "ignore"] });
   process.on("SIGINT", () => {}); process.on("SIGHUP", () => tela?.kill("SIGHUP"));
   const url = await new Promise(ok => { s.stdout.once("data", d => ok(String(d).trim())); s.once("exit", () => ok("")); s.once("error", () => ok("")); });
   const codigo = url ? await abre(["-url", url, "-dir", D], D) : (console.log("O servidor não subiu."), 1);
@@ -24,7 +24,7 @@ if (real) {
 
 const AMOSTRA = `## O que encontrei
 
-O arquivo **real.mjs** abre a pasta dada. Veja [real.mjs](src/my-agent-server/real.mjs) e \`prova-ws.mjs\`.
+O arquivo **real.mjs** abre a pasta dada. Veja [real.mjs](server/ts/real.mjs) e \`prova-ws.mjs\`.
 
 - P1: a segunda tela não mostra a pergunta feita na outra, e este item é comprido de propósito para quebrar a linha
 - P2: *migração* do banco antigo
@@ -45,7 +45,7 @@ func main() {
 > Uma citação curta.
 
 Fim.`;
-const { sobe } = await import("../my-agent-server/modelo.mjs"), falso = await sobe();
+const { sobe } = await import("../../server/go/modelo.mjs"), falso = await sobe();
 // Na frente do modelo falso: "markdown" devolve a amostra aos pedaços; "longo" repete 15 vezes.
 const m = createServer(async (q, r) => { let b = ""; for await (const c of q) b += c; const ult = JSON.parse(b).messages.at(-1), t = JSON.stringify(ult.content);
   if (ult.role === "user" && /markdown|longo/i.test(t)) { r.writeHead(200, { "Content-Type": "text/event-stream" }); const manda = (delta, fim = null, mais = {}) => r.write(`data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", model: "falso", choices: [{ index: 0, delta, finish_reason: fim }], ...mais })}\n\n`);
@@ -59,7 +59,7 @@ const nomes = ["Aurora", "Brisa", "Cometa", "Duna", "Eclipse", "Farol", "Granito
 const outros = Object.fromEntries(["ficticia", "imaginaria", "inventada"].map(p => [p, { baseUrl: `http://127.0.0.1:${m.address().port}/v1`, apiKey: "x", api: "openai-completions", models: nomes.map((n, i) => ({ id: `${n.toLowerCase()}-${i + 1}`, name: `${n} ${i + 1}`, reasoning: i % 2 === 0 })) }]));
 writeFileSync(`${P}/models.json`, JSON.stringify({ providers: { ...outros, falso: { baseUrl: `http://127.0.0.1:${m.address().port}/v1`, apiKey: "x", api: "openai-completions", models: [{ id: "bancada", reasoning: true, thinkingLevelMap: { off: null, xhigh: "x" }, cost: { input: 100, output: 100, cacheRead: 0, cacheWrite: 0 } }, { id: "outro" }] } } }));
 writeFileSync(`${P}/settings.json`, JSON.stringify({ defaultProvider: "falso", defaultModel: "bancada" }));
-const s = spawn(join(AQUI, "../my-agent-server/bin/my-agent-server"), ["-port", "0"], { cwd: D, env: { PATH: process.env.PATH, HOME: `${S}/casa`, TMPDIR: `${S}/tmp`, CIEL_DIR: process.env.CIEL_DIR ?? join(homedir(), "projetos/ciel"), MY_AGENT_DIR: P, PI_OFFLINE: "1" }, stdio: ["ignore", "pipe", "ignore"] });
+const s = spawn(join(AQUI, "../../server/go/bin/my-agent-server"), ["-port", "0"], { cwd: D, env: { PATH: process.env.PATH, HOME: `${S}/casa`, TMPDIR: `${S}/tmp`, CIEL_DIR: process.env.CIEL_DIR ?? join(homedir(), "projetos/ciel"), MY_AGENT_DIR: P, PI_OFFLINE: "1" }, stdio: ["ignore", "pipe", "ignore"] });
 process.on("SIGINT", () => {}); // a tela trata o Ctrl+C; a limpeza vem depois
 process.on("SIGHUP", () => tela?.kill("SIGHUP")); // janela fechada: encerra a tela e limpa
 const url = await new Promise((ok, mau) => { s.stdout.once("data", d => ok(String(d).trim())); s.once("exit", () => mau(new Error("o servidor não subiu"))); });

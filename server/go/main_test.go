@@ -5,6 +5,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -114,4 +116,14 @@ func TestOwnedCountsRequests(t *testing.T) {
 		response.Body.Close()
 	}
 	ends(t, done)
+}
+
+func TestEngineScriptExists(t *testing.T) {
+	exe, err := filepath.Abs("bin/my-agent-server")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(engineScript(exe)); err != nil {
+		t.Fatal(err)
+	}
 }

@@ -38,16 +38,15 @@ func main() {
 	}
 	port := flag.Uint("port", 0, "porta local (0 escolhe uma porta livre)")
 	var opts server.Options
-	flag.StringVar(&opts.Motor, "motor", "", "script que liga o motor (padrão: ../motor/entrada.mjs ao lado do binário)")
+	flag.StringVar(&opts.Motor, "motor", "", "script que liga o motor (padrão: ../../ts/motor/entrada.mjs a partir do binário)")
 	flag.StringVar(&opts.Web, "web", "", "pasta da tela compilada")
 	flag.StringVar(&opts.DB, "db", "", "banco de conversas (padrão: chat.db no perfil)")
 	flag.StringVar(&opts.Model, "modelo", "", "usa sempre este modelo (provedor/id), qualquer que seja o escolhido na tela")
 	parent := flag.Bool("owned", false, "encerra quando a entrada padrão fecha e não há tela aberta")
 	flag.Parse()
 	if opts.Motor == "" {
-		// Nunca procurar código a executar na pasta do projeto aberto.
-		exe, _ := os.Executable()
-		opts.Motor = filepath.Join(filepath.Dir(exe), "..", "motor", "entrada.mjs")
+		exe, _ := os.Executable() // vazio só muda o erro: o motor não é achado
+		opts.Motor = engineScript(exe)
 	}
 	if flag.NArg() != 0 || *port > 65535 {
 		flag.Usage()
@@ -83,6 +82,11 @@ func main() {
 		fmt.Fprintln(os.Stderr, "my-agent-server:", err)
 		os.Exit(1)
 	}
+}
+
+// engineScript parte do binário: nunca procurar código a executar na pasta do projeto aberto.
+func engineScript(exe string) string {
+	return filepath.Join(filepath.Dir(exe), "..", "..", "ts", "motor", "entrada.mjs")
 }
 
 // tasks aplica uma mudança ao plano de tarefas; quem chama é o motor/ponte.ts.

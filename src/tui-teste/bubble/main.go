@@ -630,7 +630,7 @@ func run() error {
 	if real, err := filepath.EvalSymlinks(exe); err == nil { // o comando pode ser um link
 		exe = real
 	}
-	bin := flag.String("server", filepath.Join(filepath.Dir(exe), "..", "..", "my-agent-server", "bin", "my-agent-server"), "my-agent-server program to start")
+	bin := flag.String("server", filepath.Join(filepath.Dir(exe), "..", "..", "..", "server", "go", "bin", "my-agent-server"), "my-agent-server program to start")
 	port := flag.Uint("port", 3001, "port shared by every open my-agent")
 	var held *launch.Server
 	c, err := chat.Open(context.Background(), func(ctx context.Context, dir string) (string, error) {

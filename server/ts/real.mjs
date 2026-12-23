@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-const AQUI = import.meta.dirname, PERFIL = process.env.MY_AGENT_DIR ?? join(homedir(), ".my-agent"), PI = join(AQUI, "../pi-sdk/node_modules/@earendil-works/pi-coding-agent/dist/cli.js");
+const AQUI = import.meta.dirname, PERFIL = process.env.MY_AGENT_DIR ?? join(homedir(), ".my-agent"), PI = join(AQUI, "../../src/pi-sdk/node_modules/@earendil-works/pi-coding-agent/dist/cli.js");
 const LOG_DIR = process.env.LOG_DIR ?? join(AQUI, "../../logs");
 // O pi só recebe estas variáveis: uma chave de API esquecida no terminal geraria cobrança sem querer. A TUI filtra as do servidor.
 const passa = ["PATH", "HOME", "USER", "LANG", "TERM", "COLORTERM", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "XDG_CURRENT_DESKTOP", "DBUS_SESSION_BUS_ADDRESS", "BROWSER", "TMPDIR"];
@@ -36,6 +36,6 @@ MY_AGENT_PORT=3005 my-agent                          outra porta (padrão: 3001)
 const ehPasta = !acao || /^(\/|\.{1,2}(\/|$))/.test(acao) || existsSync(acao) && statSync(acao).isDirectory();
 if (!ehPasta && !acao.includes("/")) { console.error(`Não conheço "${acao}". Veja: my-agent ajuda`); process.exit(1); }
 if (!ehPasta && acao.startsWith("anthropic/")) { console.log("Aviso do pi: com a conta do Claude, o uso sai do \"extra usage\", cobrado por token, e não do limite do plano.\nConfira em https://claude.ai/settings/usage"); await new Promise(r => setTimeout(r, 2500)); }
-const pasta = resolve((ehPasta ? acao : resto[0]) ?? "."), tela = join(AQUI, "../tui-teste/bin/bubble");
+const pasta = resolve((ehPasta ? acao : resto[0]) ?? "."), tela = join(AQUI, "../../src/tui-teste/bin/bubble");
 if (!existsSync(tela)) { console.error("Compile antes, em src/tui-teste: go build -o bin/ ./bubble"); process.exit(1); }
 process.exit(await roda(tela, ["-dir", pasta, ...(ehPasta ? [] : ["-model", acao]), ...(process.env.MY_AGENT_PORT ? ["-port", process.env.MY_AGENT_PORT] : [])], { env: { ...process.env, LOG_DIR } }));
