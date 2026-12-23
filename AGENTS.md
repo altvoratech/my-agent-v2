@@ -29,16 +29,17 @@ tela ↔ my-agent-server (Go) ↔ core/entrada.mjs ↔ pi (npm)
 
 ## Regras do projeto
 
-- Não editar o pi. Não fazer fork. Estender só por extensão, SDK ou RPC.
+- Não editar o motor pi. Não fazer fork. Estender só por extensão, SDK ou RPC. A cópia da TUI dele pode ser modificada.
 - A linguagem é a melhor para a tarefa, não a preferida da pessoa. Ela não gosta de TypeScript, e isso não é
   motivo para evitá-lo. Hoje: Go no servidor e na política; TypeScript na ponte com o pi e onde ele for melhor.
 - Arquivo novo tem nome em inglês, que diz o que ele faz ([regra](CONTRIBUTING.md#nomes)).
-- Não criar projeto novo. Tudo entra neste repositório.
+- Não criar projeto novo. Tudo entra neste repositório. Módulo separado aqui dentro pode.
 - Não remover o Express antes de o servidor Go cobrir tudo.
-- Não trocar servidor e tela ao mesmo tempo.
+- Não trocar servidor e tela ao mesmo tempo. Testar um novo ao lado do que está em uso pode.
 - Antes de propor ferramenta nova, procurar em `~/projetos/ciel/cmd` e `~/projetos/ciel/.artifacts`.
-- Não alterar `~/projetos/ciel`. Só usar os binários dele.
-- Já existe, não refazer: `ciel-map` (mapa para o agente), `project-map`
+- `~/projetos/ciel` só muda com o sim da pessoa. Achou um defeito lá: mostre o defeito e o conserto e pergunte, sem
+  contornar calado. Ler, copiar para cá e usar os binários pode.
+- Já existe, não refazer (se não servir aqui, crie e diga por quê): `ciel-map` (mapa para o agente), `project-map`
   (mapa para a pessoa), enhancer (`anthropic-sdk/agents/enhance.ts`), `/digest` e `ciel-export` (sessões e documentos
   grandes; não escrever script para isso).
 
@@ -70,4 +71,4 @@ tela ↔ my-agent-server (Go) ↔ core/entrada.mjs ↔ pi (npm)
 
 - Português, curto e direto. Resposta primeiro. Uma pergunta por mensagem, no fim.
 - "Não" curto pode ser sobre outro assunto. Confirmar em uma linha antes de descartar algo.
-- Pergunta não é pedido de mudança. Responder antes de editar.
+- Pergunta não é pedido de mudança: responder antes de editar. "Consegue fazer X?" e "pode fazer X?" são pedido.
