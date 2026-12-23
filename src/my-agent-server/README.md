@@ -24,16 +24,22 @@ Servidor em Go que vai substituir o Express. Fica entre as telas e o motor (pi).
     node prova-ws.mjs tui      # abre a TUI do my-agent em cima do pi, com modelo falso
     node prova.mjs tela 4819   # abre a tela do Ciel, com modelo falso
 
-Com modelo de verdade, `read`, perguntas e tarefas (outras com `MY_AGENT_TOOLS`), login guardado em
-`~/.my-agent`. O `/test` roda comandos de verdade, mesmo assim:
+Com modelo de verdade e login guardado em `~/.my-agent`. O comando abre a [TUI em Go](../tui-teste/README.md),
+que liga este servidor ou usa o que já está aberto. Compile os dois antes:
 
     ln -s "$PWD/real.mjs" ~/.local/bin/my-agent   # uma vez só, nesta pasta
     my-agent login openai-codex
     my-agent modelos
-    my-agent .                 # abre na pasta do terminal; ou my-agent ~/projeto
+    my-agent                   # abre na pasta do terminal; ou my-agent ~/projeto
+    my-agent ajuda
+
+O modelo pode ler, escrever e rodar comandos. **Escrever dentro do projeto não pergunta**; cada comando pergunta.
+Para só ler: `MY_AGENT_TOOLS=read,ask_question,tasklist my-agent`. O `/test` roda comandos mesmo assim.
+
+Com `-owned`, o servidor encerra quando quem o ligou sai e não há outra tela aberta.
 
 Com a conta do Claude (`login anthropic`), o pi avisa na tela dele que o uso sai do "extra
-usage", cobrado por token. A TUI do my-agent não mostra esse aviso; o `real.mjs` mostra.
+usage", cobrado por token. A TUI atual não mostra esse aviso; a TUI em Go mostra junto do custo.
 
 O `read` recusa arquivos com cara de segredo (`.env`, chaves, `auth.json`, `.ssh`...) e
 pergunta antes de ler fora do projeto. A regra está em `motor/entrada.mjs`, porque o
@@ -62,8 +68,8 @@ As provas usam perfil e bancos temporários. Sem `-db`, as conversas ficam em
 `~/.my-agent/chat.db`; o banco do Express (`data/chat.db`) não é usado.
 
 As chamadas de ferramenta ficam na tabela `tool_calls`: argumentos e resultado, com
-segredos por nome de campo ocultos e textos cortados em 2 KB. O texto completo fica na
-sessão do pi. A política libera a pasta temporária do sistema sem perguntar.
+segredos por nome de campo ocultos e textos cortados em 2 KB. A saída inteira, que o pi limita a 50 KB,
+fica em `tool_outputs` e sai em `GET /api/tools/{id}`, para a tela que expande a ferramenta. A política libera a pasta temporária do sistema sem perguntar.
 
 Ainda vem de `~/projetos/ciel` (ou `CIEL_DIR`): o programa `ciel-policy` e a tela
 usada na prova. Sem ele o servidor não funciona. O pi vem de `../pi-sdk`

@@ -4,12 +4,15 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -785,19 +788,84 @@ func (r *room) toolEnd(call string, e event, output string) {
 	}
 	name, _ := e["name"].(string)
 	name, _ = translateTool(name, object{})
-	output = excerpt(name, output)
-	if _, err := r.h.talks.Exec(`UPDATE tool_calls SET output=?,isError=?,ms=? WHERE id=?`, output, e["isError"], e["ms"], r.calls[call]); err != nil {
+	id, whole := r.calls[call], output
+	output = excerpt(name, whole)
+	if _, err := r.h.talks.Exec(`UPDATE tool_calls SET output=?,isError=?,ms=? WHERE id=?`, output, e["isError"], e["ms"], id); err != nil {
 		log.Print("gravar resultado: ", err)
 	}
+	lines, more := measure(name, whole)
+	cut := output != whole
+	if cut {
+		if _, err := r.h.talks.Exec(`INSERT OR REPLACE INTO tool_outputs(id,output,lines,more) VALUES(?,?,?,?)`, id, whole, lines, more); err != nil {
+			log.Print("gravar saída inteira: ", err)
+			cut = false // sem ela, a tela não teria o que abrir
+		}
+	}
 	failed, _ := e["isError"].(bool)
-	v := object{"type": "tool_result", "toolId": r.calls[call], "ok": !failed, "ms": e["ms"], "output": output}
+	v := outcome(name, output, failed, lines, more, cut)
+	v["type"], v["toolId"], v["ms"] = "tool_result", id, e["ms"]
+	r.broadcast(v)
+}
+
+// outcome é o resultado como a tela o recebe, ao vivo e ao reabrir. Com cut, output é só um
+// trecho, e o resto está em /api/tools/{id}.
+func outcome(name, output string, failed bool, lines, more int, cut bool) object {
+	v := object{"ok": !failed, "output": output, "lines": lines}
+	if more > 0 {
+		v["more"] = more
+	}
+	if cut {
+		v["cut"] = true
+	}
 	if failed {
 		v["error"] = why(name, output)
 		if by := denied(output); by != "" {
 			v["denied"] = by
 		}
 	}
-	r.broadcast(v)
+	return v
+}
+
+// Avisos que o read do pi põe no fim quando não leu o arquivo até o fim.
+var (
+	restLines = regexp.MustCompile(`\n\n\[(\d+) more lines in file\. Use offset=\d+ to continue\.\]$`)
+	showLines = regexp.MustCompile(`\n\n\[Showing lines \d+-(\d+) of (\d+)[^\]\n]*\]$`)
+)
+
+// measure conta as linhas da saída e, no read, quantas do arquivo ficaram sem ler. O pi conta como
+// linha o vazio depois da quebra final, que quase todo arquivo tem; aqui ele não conta.
+func measure(name, output string) (lines, more int) {
+	if name == "Read" {
+		if m := restLines.FindStringSubmatch(output); m != nil {
+			rest, _ := strconv.Atoi(m[1]) // só dígitos
+			more = max(0, rest-1)
+			output = strings.TrimSuffix(output, m[0])
+		} else if m := showLines.FindStringSubmatch(output); m != nil {
+			last, _ := strconv.Atoi(m[1]) // só dígitos
+			all, _ := strconv.Atoi(m[2])  // idem
+			more = max(0, all-last-1)
+			output = strings.TrimSuffix(output, m[0])
+		}
+	}
+	if output = strings.TrimSuffix(output, "\n"); output == "" {
+		return 0, more
+	}
+	return strings.Count(output, "\n") + 1, more
+}
+
+// wholeOutput devolve a saída inteira de uma ferramenta, para quem a abriu na tela.
+func (h *hub) wholeOutput(w http.ResponseWriter, r *http.Request) {
+	var output string
+	err := h.talks.QueryRowContext(r.Context(), `SELECT COALESCE(o.output,t.output,'') FROM tool_calls t LEFT JOIN tool_outputs o ON o.id=t.id WHERE t.id=?`, r.PathValue("id")).Scan(&output)
+	if errors.Is(err, sql.ErrNoRows) {
+		fail(w, 404, "ferramenta não encontrada")
+		return
+	}
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	respond(w, 200, object{"output": output})
 }
 
 // excerpt corta o resultado para guardar e mostrar. No bash, o que importa (o erro,
@@ -829,7 +897,7 @@ func why(name, output string) string {
 // used devolve as ferramentas da conversa, para a tela remontar as linhas ao reabrir.
 func (r *room) used() object {
 	out := object{}
-	rows, err := r.h.talks.QueryContext(r.h.ctx, `SELECT t.id,t.name,t.input,COALESCE(t.output,''),t.isError,t.ms FROM tool_calls t JOIN messages m ON m.id=t.id WHERE m.chatId=?`, r.id)
+	rows, err := r.h.talks.QueryContext(r.h.ctx, `SELECT t.id,t.name,t.input,COALESCE(t.output,''),t.isError,t.ms,o.lines,o.more FROM tool_calls t JOIN messages m ON m.id=t.id LEFT JOIN tool_outputs o ON o.id=t.id WHERE m.chatId=?`, r.id)
 	if err != nil {
 		log.Print("ler ferramentas: ", err)
 		return out
@@ -838,23 +906,23 @@ func (r *room) used() object {
 	for rows.Next() {
 		var id, name, input, output string
 		var failed sql.NullBool
-		var ms sql.NullInt64
-		if err = rows.Scan(&id, &name, &input, &output, &failed, &ms); err != nil {
+		var ms, lines, more sql.NullInt64
+		if err = rows.Scan(&id, &name, &input, &output, &failed, &ms, &lines, &more); err != nil {
 			log.Print("ler ferramentas: ", err)
 			return out
 		}
-		v := object{"name": name, "input": json.RawMessage(input)}
+		v := object{}
 		if ms.Valid {
-			v["ok"], v["ms"], v["output"] = !failed.Bool, ms.Int64, output
-			if failed.Bool {
-				v["error"] = why(name, output)
-				if by := denied(output); by != "" {
-					v["denied"] = by
-				}
+			n, rest := int(lines.Int64), int(more.Int64)
+			if !lines.Valid {
+				n, rest = measure(name, output)
 			}
+			v = outcome(name, output, failed.Bool, n, rest, lines.Valid)
+			v["ms"] = ms.Int64
 		} else {
 			v["running"] = r.busy
 		}
+		v["name"], v["input"] = name, json.RawMessage(input)
 		out[id] = v
 	}
 	return out

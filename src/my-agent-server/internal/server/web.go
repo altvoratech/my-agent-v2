@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"my-agent-server/internal/config"
@@ -31,12 +32,37 @@ func problem(w http.ResponseWriter, status int, message string) {
 	respond(w, status, object{"error": message, "ok": false})
 }
 
+// Activity conta os pedidos em andamento; uma tela aberta é um pedido que não termina.
+type Activity struct{ open, changes atomic.Int64 }
+
+func (a *Activity) add(n int64) {
+	a.open.Add(n)
+	a.changes.Add(1)
+}
+
+// Idle espera até que ninguém peça nada por um tempo inteiro. Devolve false se o contexto acabar antes.
+func (a *Activity) Idle(ctx context.Context, quiet time.Duration) bool {
+	for {
+		before := a.changes.Load()
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(quiet):
+		}
+		if a.open.Load() == 0 && a.changes.Load() == before {
+			return true
+		}
+	}
+}
+
 // Options diz onde estão as peças que não são Go.
 type Options struct {
 	Motor string // script Node que liga o pi
 	Web   string // tela compilada (opcional)
 	Model string // fixa o modelo; a TUI só lista modelos Claude
 	DB    string // conversas; vazio usa chat.db no perfil
+
+	Activity *Activity // opcional; quem liga o servidor sabe por aqui se há tela aberta
 }
 
 // Web atende a tela e a API. A checagem de saúde não abre o perfil.
@@ -94,6 +120,10 @@ func Web(ctx context.Context, host string, opts Options) (http.Handler, func()) 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		active.Add(1)
 		defer active.Done()
+		if opts.Activity != nil {
+			opts.Activity.add(1)
+			defer opts.Activity.add(-1)
+		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")

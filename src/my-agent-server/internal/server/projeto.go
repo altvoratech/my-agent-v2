@@ -26,6 +26,7 @@ func (h *hub) routes(mux *http.ServeMux, init func() error) {
 	h.talkRoutes(handle)
 	handle("GET /ws", h.socket)
 	handle("GET /api/models", h.models)
+	handle("GET /api/tools/{id}", h.wholeOutput)
 	handle("POST /api/chats/{id}/digest", h.digest)
 	handle("GET /api/projects", h.projects)
 	handle("GET /api/browse", browse)

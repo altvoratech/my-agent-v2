@@ -22,6 +22,9 @@ CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chatId, timestamp);
 -- Cada chamada de ferramenta, com argumentos e resultado (textos longos cortados).
 CREATE TABLE IF NOT EXISTS tool_calls(id TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE, turnId TEXT NOT NULL,
  name TEXT NOT NULL, input TEXT NOT NULL, output TEXT, isError INTEGER, ms INTEGER);
+-- Só do servidor em Go: a saída inteira, quando a de cima foi cortada. O pi já a limita a 50 KB.
+CREATE TABLE IF NOT EXISTS tool_outputs(id TEXT PRIMARY KEY REFERENCES tool_calls(id) ON DELETE CASCADE,
+ output TEXT NOT NULL, lines INTEGER NOT NULL, more INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS prompt_examples(id TEXT PRIMARY KEY, original TEXT NOT NULL, final TEXT NOT NULL, createdAt TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS recent_projects(path TEXT PRIMARY KEY, lastOpenedAt TEXT NOT NULL);`
 

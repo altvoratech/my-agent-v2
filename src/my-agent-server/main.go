@@ -42,6 +42,7 @@ func main() {
 	flag.StringVar(&opts.Web, "web", "", "pasta da tela compilada")
 	flag.StringVar(&opts.DB, "db", "", "banco de conversas (padrão: chat.db no perfil)")
 	flag.StringVar(&opts.Model, "modelo", "", "usa sempre este modelo (provedor/id), qualquer que seja o escolhido na tela")
+	parent := flag.Bool("owned", false, "encerra quando a entrada padrão fecha e não há tela aberta")
 	flag.Parse()
 	if opts.Motor == "" {
 		// Nunca procurar código a executar na pasta do projeto aberto.
@@ -67,6 +68,12 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if *parent {
+		opts.Activity = new(server.Activity)
+		var cancel context.CancelFunc
+		ctx, cancel = owned(ctx, os.Stdin, opts.Activity, 2*time.Second)
+		defer cancel()
+	}
 	listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", *port))
 	if err == nil {
 		fmt.Printf("http://%s\n", listener.Addr())
@@ -92,6 +99,19 @@ func tasks(in io.Reader, out io.Writer) error {
 		return err
 	}
 	return json.NewEncoder(out).Encode(next)
+}
+
+// owned encerra o servidor com a tela que o ligou, mesmo que ela seja morta: a entrada fecha junto.
+// Se outra tela estiver usando, espera a última sair. O tempo quieto cobre quem está chegando ou reconectando.
+func owned(ctx context.Context, parent io.Reader, a *server.Activity, quiet time.Duration) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(ctx)
+	go func() {
+		_, _ = io.Copy(io.Discard, parent) // erro ou fim dão no mesmo: o dono saiu
+		if a.Idle(ctx, quiet) {
+			cancel()
+		}
+	}()
+	return ctx, cancel
 }
 
 func serve(ctx context.Context, listener net.Listener, opts server.Options) error {
