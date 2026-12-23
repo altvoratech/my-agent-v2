@@ -58,6 +58,7 @@ Uma vez por clone:
 ```bash
 git config core.hooksPath .githooks
 npm ci --prefix pi-sdk   # o typecheck lê os tipos do pi
+npm ci --prefix web --ignore-scripts
 ```
 
 | Quando | Confere | Leva |

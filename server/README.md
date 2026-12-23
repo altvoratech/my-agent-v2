@@ -23,7 +23,7 @@ Servidor em Go que vai substituir o Express. Fica entre as telas e o motor (pi).
     node prova-api.mjs         # compara cada rota com o Express: 40 verificações
     node prova-ws.mjs          # /ws: 50 verificações
     node prova-ws.mjs tui      # abre a TUI do my-agent em cima do pi, com modelo falso
-    node prova.mjs tela 4819   # abre a tela do Ciel, com modelo falso
+    node prova.mjs tela 4819   # abre a web (../web), com modelo falso
 
 Com modelo de verdade e login guardado em `~/.my-agent`. O comando abre a [TUI em Go](../labs/go/tui-teste/README.md),
 que liga este servidor ou usa o que já está aberto. Compile os dois antes:
@@ -72,8 +72,8 @@ As chamadas de ferramenta ficam na tabela `tool_calls`: argumentos e resultado, 
 segredos por nome de campo ocultos e textos cortados em 2 KB. A saída inteira, que o pi limita a 50 KB,
 fica em `tool_outputs` e sai em `GET /api/tools/{id}`, para a tela que expande a ferramenta. A política libera a pasta temporária do sistema sem perguntar.
 
-Ainda vem de `~/projetos/ciel` (ou `CIEL_DIR`): o programa `ciel-policy` e a tela
-usada na prova. Sem ele o servidor não funciona. O pi vem de `../pi-sdk` (`npm ci --ignore-scripts` naquela pasta). A decisão está na
+Ainda vem de `~/projetos/ciel` (ou `CIEL_DIR`): o programa `ciel-policy`. Sem ele o servidor não
+funciona. O pi vem de `../pi-sdk` (`npm ci --ignore-scripts` naquela pasta). A decisão está na
 [ADR 0002](../docs/adr/0002-pi-como-motor.md).
 
 ## Digest

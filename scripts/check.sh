@@ -3,7 +3,7 @@
 #
 #   check.sh commit          rápido, sobre o que vai no commit (pre-commit)
 #   check.sh go [módulo]     gofmt, vet, staticcheck, go mod tidy, testes com -race e build
-#   check.sh ts              tipos, Vitest e testes de scripts/
+#   check.sh ts              tipos, Vitest, a web e testes de scripts/
 #   check.sh security        govulncheck, npm audit e segredos em $CHECK_BASE..HEAD
 #   check.sh push            os três acima ao mesmo tempo (pre-push, npm run check)
 #   check.sh tools [nome]    só instala as ferramentas
@@ -58,6 +58,13 @@ types() {
   run . npm run --silent typecheck
 }
 
+web() {
+  [[ -f web/package.json ]] || return 0
+  [[ -d web/node_modules ]] || { fail "faltam os pacotes da web: npm ci --prefix web"; return; }
+  run web npm run --silent check
+  run web npm run --silent verify
+}
+
 check_commit() {
   local files touched f m bad='' out has_go=1 ts='' mjs=()
   mapfile -d '' -t touched < <(git diff --cached --name-only --no-renames -z)
@@ -92,6 +99,7 @@ check_commit() {
   done
   for f in "${touched[@]}"; do [[ $f =~ \.tsx?$|(^|/)(package(-lock)?|tsconfig[^/]*)\.json$ ]] && ts=1; done
   [[ -z $ts ]] || { types; run . npm test --silent; }
+  for f in "${touched[@]}"; do [[ $f != web/* || $f == *.md ]] || { web; break; }; done
 }
 
 check_go() {
@@ -111,6 +119,7 @@ check_go() {
 
 check_ts() {
   types
+  web
   run . npm test --silent
   run . node --test scripts/*.test.mjs
 }
@@ -121,6 +130,7 @@ check_security() {
   git rev-parse --quiet --verify "$base^{commit}" >/dev/null && range="$base..HEAD"
   need gitleaks && run . "$(bin gitleaks)" git --log-opts="$range" --redact --verbose --no-banner --no-color --log-level error
   run . node scripts/npm-audit.mjs
+  [[ ! -f web/package.json ]] || run web node ../scripts/npm-audit.mjs
   modules
   need govulncheck && for m in "${MODS[@]}"; do run "$m" "$(bin govulncheck)" ./...; done
 }

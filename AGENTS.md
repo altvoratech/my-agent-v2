@@ -16,7 +16,8 @@ tela ↔ my-agent-server (Go) ↔ core/entrada.mjs ↔ pi (npm)
 - Pastas: o papel, depois a linguagem ([ADR 0005](docs/adr/0005-pastas-por-papel-e-linguagem.md)). Experiência em `labs/`.
 - `server/`: servidor novo. `pi-sdk/`: pi instalado, versão exata; `core/` o liga ao servidor; `real.mjs` é o `my-agent`.
 - `labs/go/tui-teste/`: TUI em Go, que o `my-agent` abre hoje. `bubble/` desenha e importa `chat/`, nunca o contrário.
-- `anthropic-sdk/`: o código antigo, com o Express e a web dele em `web/`. Em uso até o fim do porte, como a `tui/` (só `/api` e `/ws`).
+- `web/`: a tela web do Ciel, copiada, sobre o `server/`. `anthropic-sdk/`: o código antigo, com o Express e a web dele em
+  `web/`. Em uso até o fim do porte, como a `tui/` (só `/api` e `/ws`).
 - Antes de mexer em arquivo compartilhado, ver quem depende dele com o `project-map`.
 
 ## Onde está cada coisa

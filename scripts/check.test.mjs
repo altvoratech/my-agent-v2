@@ -154,6 +154,14 @@ test("types without the pi installed", () => {
   assert.doesNotMatch(c.out, /typecheck/, "sem o pi, os erros de tipo só confundem");
 });
 
+test("web without its packages", () => {
+  const r = repo();
+  r.write("web/package.json", "{}\n"); r.write("web/a.css", "a{}\n"); r.git("add", ".");
+  const c = r.commit();
+  assert.notEqual(c.code, 0);
+  assert.match(c.out, /npm ci --prefix web/);
+});
+
 test("push that deletes a branch", () => {
   const r = repo(), zero = "0".repeat(40);
   r.write("scripts/check.sh", "echo rodou; exit 1\n");

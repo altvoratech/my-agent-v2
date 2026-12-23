@@ -204,6 +204,7 @@ anthropic-sdk/    O agente sobre o Claude Agent SDK, usado pelo Express
       uploads.ts    persistência das imagens coladas (valida tipo/tamanho/IO)
     client/         React 18 + Vite + Tailwind 3 (chat, painéis, palette, modais)
 labs/             Experiências, em go/ e ts/: a TUI em Go (Bubble Tea), Go com o pi por RPC e exemplos do SDK do pi
+web/              Web do Ciel (React 19 + Vite), servida pelo server/; em teste no lugar da antiga
 tui/              Cliente no terminal — OpenTUI + SolidJS (Bun)
   index.tsx       Entry: ensureServer() → addDefaultParsers(extraParsers) → createCliRenderer → render(<App/>)
   server-bootstrap.ts  Sobe/encerra o backend automaticamente (cross-platform)

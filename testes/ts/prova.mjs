@@ -1,18 +1,20 @@
 // node prova.mjs            roda a prova (modelo falso, perfil temporário)
-// node prova.mjs tela 4819  abre a tela do Ciel para testar na mão
+// node prova.mjs tela 4819  abre a web (web/) para testar na mão
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { sobe } from "./modelo.mjs";
 const tela = process.argv[2] === "tela", CIEL = process.env.CIEL_DIR ?? join(homedir(), "projetos/ciel");
+const WEB = join(import.meta.dirname, "../../web/dist");
+if (!existsSync(WEB)) { console.error("Compile a web antes: npm ci --prefix web && npm --prefix web run build"); process.exit(1); }
 const S = mkdtempSync(join(tmpdir(), "my-agent-server-")), P = `${S}/perfil`;
 for (const d of ["perfil", "casa", "tmp", "proj/dentro", "proj/vizinha"]) mkdirSync(`${S}/${d}`, { recursive: true });
 writeFileSync(`${S}/proj/dentro/a.txt`, "oi do arquivo\n");
 const m = await sobe();
 writeFileSync(`${P}/models.json`, JSON.stringify({ providers: { bancada: { baseUrl: `http://127.0.0.1:${m.address().port}/v1`, apiKey: "x", api: "openai-completions", models: [{ id: "falso-1" }, { id: "falso-2" }] } } }));
 writeFileSync(`${P}/settings.json`, JSON.stringify({ defaultProvider: "bancada", defaultModel: "falso-1" }));
-const p = spawn(join(import.meta.dirname, "../../server/bin/my-agent-server"), ["-port", tela ? (process.argv[3] ?? "4819") : "0", "-web", `${CIEL}/web/dist`], { cwd: `${S}/proj/dentro`, env: { PATH: process.env.PATH, HOME: `${S}/casa`, TMPDIR: `${S}/tmp`, CIEL_DIR: CIEL, MY_AGENT_DIR: P, PI_OFFLINE: "1" }, stdio: ["ignore", tela ? "inherit" : "pipe", tela ? "inherit" : "pipe"] });
+const p = spawn(join(import.meta.dirname, "../../server/bin/my-agent-server"), ["-port", tela ? (process.argv[3] ?? "4819") : "0", "-web", WEB], { cwd: `${S}/proj/dentro`, env: { PATH: process.env.PATH, HOME: `${S}/casa`, TMPDIR: `${S}/tmp`, CIEL_DIR: CIEL, MY_AGENT_DIR: P, PI_OFFLINE: "1" }, stdio: ["ignore", tela ? "inherit" : "pipe", tela ? "inherit" : "pipe"] });
 let codigo = 1;
 p.on("exit", () => { m.close(); rmSync(S, { recursive: true, force: true }); process.exit(tela ? 0 : codigo); });
 for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => p.kill("SIGTERM"));

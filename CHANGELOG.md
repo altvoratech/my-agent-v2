@@ -38,7 +38,8 @@ O que mudou em cada versão, uma linha por item. O porquê fica nas [ADRs](docs/
 
 ### Alterado
 
-- Pastas por papel e linguagem: `server/`, `pi-sdk/`, `anthropic-sdk/`, `labs/` e `testes/{go,ts}` ([ADR 0005](docs/adr/0005-pastas-por-papel-e-linguagem.md)).
+- `web/` agora é a web do Ciel, em teste; a antiga foi para `anthropic-sdk/web`.
+- Pastas por papel e linguagem: `server/`, `pi-sdk/`, `web/`, `anthropic-sdk/`, `labs/` e `testes/{go,ts}` ([ADR 0005](docs/adr/0005-pastas-por-papel-e-linguagem.md)).
 - `my-agent` abre a TUI em Go na pasta atual, sem argumentos, e o modelo já pode escrever e rodar comandos.
 - TUI em Go: toda em inglês, com os níveis de Thinking que cada modelo aceita.
 - TUI em Go: seletores, aprovação e perguntas usam a mesma janela ([ADR 0003](docs/adr/0003-componentes-da-tui.md)).

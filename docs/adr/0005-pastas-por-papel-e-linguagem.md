@@ -28,6 +28,8 @@ protótipo de TUI. O nome da pasta não dizia o papel nem a linguagem, e `testes
 - O comando `my-agent` é um link fora do repositório e precisa ser refeito para `pi-sdk/real.mjs`.
 - Os exemplos do pi em `labs/ts/pi-sdk` usam a instalação de `pi-sdk/`, na raiz, por um link local, criado à mão uma vez.
 - `src/` deixa de existir.
+- `web/` recebe uma cópia da web do Ciel (commit `f4dbe2a25a`), **em teste**. Antes, a web do my-agent é que ficaria; a
+  decisão final está no [TODO](../../TODO.md#decisões-da-pessoa). Mudança feita no Ciel não chega aqui sozinha.
 - Ficaram de fora: a `tui/` e a cópia da TUI do pi, à espera da escolha de qual fica.
 
 ## Verificação

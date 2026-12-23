@@ -14,7 +14,7 @@ motor instalado, o servidor passa a ser Go, e o Express só sai quando o servido
 | Níveis de Thinking e códigos de erro na API | `server` | ✅ pronto; só a TUI em Go usa |
 | TUI atual (OpenTUI) no servidor Go | `tui/` | ✅ funciona; sozinha, ainda liga o Express |
 | TUI em Go (Bubble Tea) | `labs/go/tui-teste` | 🟡 o comando `my-agent` a abre em qualquer pasta; [o que falta](../TODO.md#tui-em-go) |
-| Web no servidor Go | `anthropic-sdk/web/client` | ⬜ não testada; o servidor recusa a origem do Vite |
+| Web no servidor Go | `web` | 🟡 em teste: a do Ciel, copiada; conversa e aprova, mas não responde perguntas |
 | `ciel_map`, enhancer, providers, uploads, MCP e delegação | — | ⬜ pendente |
 | `ciel-policy` neste repositório | — | ⬜ pendente; **sem ele, quem clona não roda o servidor Go** |
 | Express e SDK da Anthropic | `anthropic-sdk` | 🔵 caminho padrão até a fase 4 |
@@ -61,7 +61,8 @@ depois dele.
 
 ### 3b. Web no servidor Go
 
-- Aceitar a origem do Vite sem abrir para outros sites: a checagem de `Host` e `Origin` continua.
+- Em teste: a web do Ciel, em `web/`, que o próprio servidor entrega. Se ela ficar, não é preciso aceitar a origem do Vite.
+- Responder às perguntas do modelo.
 - **Pronto quando:** conversa, aprovação e enhancer funcionam no navegador.
 
 ### 3c. Providers e uploads

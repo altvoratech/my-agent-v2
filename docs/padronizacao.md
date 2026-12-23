@@ -49,6 +49,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm rebuild better-sqlite3 esbuild
       - run: npm ci --ignore-scripts --no-audit --no-fund --prefix pi-sdk # o tsc lê os tipos do pi
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefix web
       - run: bash scripts/check.sh ts
   security:
     runs-on: ubuntu-latest

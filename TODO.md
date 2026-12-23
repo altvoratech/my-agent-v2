@@ -24,7 +24,7 @@ O que falta fazer. Marque `[x]` ao terminar e apague o item no commit seguinte; 
 - [ ] Trazer as conversas de `data/chat.db` para o banco novo (3d).
 - [ ] MCP e delegação, começando por uma ADR (3e).
 - [ ] Avisar as outras telas quando uma pergunta é respondida. Hoje elas só fecham a janela quando o modelo volta a falar.
-- [ ] A tela do Ciel não responde perguntas.
+- [ ] A web nova (`web/`) não responde perguntas do modelo.
 
 ### TUI em Go
 
@@ -49,6 +49,7 @@ O que falta fazer. Marque `[x]` ao terminar e apague o item no commit seguinte; 
 
 ## Decisões da pessoa
 
+- [ ] Web definitiva: a do Ciel (`web/`) está em teste no lugar da antiga (`anthropic-sdk/web/`).
 - [ ] Lugar das três TUIs (`tui/`, `labs/go/tui-teste/`, `tui-teste/`) e da `bancada.mjs`, depois de escolher qual fica ([ADR 0005](docs/adr/0005-pastas-por-papel-e-linguagem.md)).
 - [ ] O que portar ou aposentar: guardião e RAG, subagentes, portão de delegação ([lista](docs/porte-go.md#decisão-em-aberto)).
       Portão, prompt, herança e guardião, abaixo, só valem se a peça continuar.

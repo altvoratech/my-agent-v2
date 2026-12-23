@@ -12,8 +12,9 @@ de push faz ([hooks](CONTRIBUTING.md#hooks)). Uma parte só: `bash scripts/check
 |---|---|---|
 | raiz (TypeScript) | `npm test` e `npm run typecheck` | segundos |
 | `scripts/` | `node --test scripts/*.test.mjs` | segundos |
+| `web` | `npm run check && npm run verify` | segundos |
 | `server` | `go vet ./... && go test -race ./...` | segundos |
-| raiz (provas) | `(cd server && go build -o bin/my-agent-server .)`, depois `node testes/ts/prova.mjs`, `node testes/ts/prova-api.mjs` e `node testes/ts/prova-ws.mjs` | uns 40 s, ao mesmo tempo |
+| raiz (provas) | `(cd server && go build -o bin/my-agent-server .)` e `npm --prefix web run build`; depois `node testes/ts/prova.mjs`, `node testes/ts/prova-api.mjs` e `node testes/ts/prova-ws.mjs` | uns 40 s, ao mesmo tempo |
 | `labs/go/tui-teste` | `gofmt -l . && go vet ./... && go test -race ./...` | uns 10 s |
 
 As três provas são independentes e podem rodar ao mesmo tempo. Elas precisam do `ciel-policy`
