@@ -37,7 +37,7 @@ func (s *Server) Stop() {
 // Se a porta for de outro programa, usa uma livre.
 func Start(ctx context.Context, bin, addr, dir string) (*Server, error) {
 	if _, err := os.Stat(bin); err != nil {
-		return nil, fmt.Errorf("my-agent-server not found; build it with: go build -o %s .  (in src/my-agent-server)", bin)
+		return nil, fmt.Errorf("my-agent-server not found; build it with: go build -o %s .  (in server/go)", bin)
 	}
 	_, port, err := net.SplitHostPort(addr)
 	if err != nil {

@@ -49,6 +49,7 @@ O que falta fazer. Marque `[x]` ao terminar e apague o item no commit seguinte; 
 
 ## Decisões da pessoa
 
+- [ ] Lugar das três TUIs (`tui/`, `src/tui-teste/`, `tui-teste/`) e da `bancada.mjs`, depois de escolher qual fica ([ADR 0005](docs/adr/0005-pastas-por-papel-e-linguagem.md)).
 - [ ] O que portar ou aposentar: guardião e RAG, subagentes, portão de delegação ([lista](docs/porte-go.md#decisão-em-aberto)).
       Portão, prompt, herança e guardião, abaixo, só valem se a peça continuar.
 - [ ] Portão: [cinco escolhas](docs/portao-delegacao.md#decisões-em-aberto). A mais importante é o juiz não segurar o turno.

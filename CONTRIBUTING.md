@@ -12,7 +12,7 @@ Este é o ponto que costuma surpreender. A suíte de testes roda **offline**:
 
 ```bash
 npm install
-npm test        # 162 casos, ~1 s, zero chamada de rede
+npm test        # 163 casos, ~1 s, zero chamada de rede
 ```
 
 Sem Neon, sem Jina, sem chave da Anthropic. Se a tua contribuição é no guard de
@@ -91,6 +91,9 @@ Para arquivo **novo**. Os atuais mudam depois do Express ([lista](docs/padroniza
 
 O nome diz o que o arquivo faz, não a tecnologia nem a fase em que nasceu.
 
+Pasta nova diz o papel e depois a linguagem: `server/go`, `server/ts`. Experiência vai para `labs/go` ou `labs/ts`
+([ADR 0005](docs/adr/0005-pastas-por-papel-e-linguagem.md)).
+
 ---
 
 ## Invariantes
@@ -112,7 +115,7 @@ mock.
 Banco, modelo e I/O chegam como parâmetro. É o que permite testar a orquestração
 inteira sem infraestrutura.
 
-**4. `src/core/` não importa de `web/`.**
+**4. `src/anthropic-sdk/ts/core/` não importa de `web/`.**
 O núcleo (guard, hooks, logger) é usado pelo servidor web, pelo TUI e pela CLI.
 A dependência aponta numa direção só.
 
@@ -134,11 +137,11 @@ você acha que está — isso já aconteceu duas vezes neste repositório.
 ## Segurança
 
 O agente lê, escreve e executa comandos na máquina de quem o roda. Duas camadas
-seguram isso: o **guard hook** (`src/core/guard.ts`), que veta o destrutivo
+seguram isso: o **guard hook** (`src/anthropic-sdk/ts/core/guard.ts`), que veta o destrutivo
 automaticamente, e o **`canUseTool`**, que pede confirmação humana antes de cada
 escrita ou comando.
 
-Alterações em `src/core/guard.ts` são revisadas com rigor extra, e nenhuma
+Alterações em `src/anthropic-sdk/ts/core/guard.ts` são revisadas com rigor extra, e nenhuma
 liberação entra sem teste que a cubra. Se um PR precisa afrouxar o guard para
 funcionar, o desenho provavelmente está errado — abra uma issue antes de
 escrever o código.
@@ -193,7 +196,7 @@ as direções. Duas observações honestas sobre elas:
   servidor em Go ([ADR 0002](docs/adr/0002-pi-como-motor.md), [plano](docs/porte-go.md)). Ainda depende de um
   binário que não está neste repositório; abra uma issue antes de começar.
 - **Cobertura de teste** é a lacuna mais fácil de atacar e a de retorno mais
-  imediato: o RAG (`src/agents/guardian.ts`, `consultor.ts`) e o transporte
+  imediato: o RAG (`src/anthropic-sdk/ts/agents/guardian.ts`, `consultor.ts`) e o transporte
   WebSocket (`web/server/session.ts`, `ai-client.ts`) não têm teste nenhum.
 
 Dúvida sobre escopo ou direção? Abra uma issue. Perguntar custa menos que

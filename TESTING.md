@@ -12,12 +12,12 @@ de push faz ([hooks](CONTRIBUTING.md#hooks)). Uma parte só: `bash scripts/check
 |---|---|---|
 | raiz (TypeScript) | `npm test` e `npm run typecheck` | segundos |
 | `scripts/` | `node --test scripts/*.test.mjs` | segundos |
-| `src/my-agent-server` | `go vet ./... && go test -race ./...` | segundos |
-| `src/my-agent-server` | `go build -o bin/my-agent-server .`, depois `node prova.mjs`, `node prova-api.mjs` e `node prova-ws.mjs` | 1 a 2 min |
+| `server/go` | `go vet ./... && go test -race ./...` | segundos |
+| raiz (provas) | `(cd server/go && go build -o bin/my-agent-server .)`, depois `node testes/ts/prova.mjs`, `node testes/ts/prova-api.mjs` e `node testes/ts/prova-ws.mjs` | uns 40 s, ao mesmo tempo |
 | `src/tui-teste` | `gofmt -l . && go vet ./... && go test -race ./...` | uns 10 s |
 
 As três provas são independentes e podem rodar ao mesmo tempo. Elas precisam do `ciel-policy`
-([o que o servidor pede](src/my-agent-server/README.md#rodar)).
+([o que o servidor pede](server/go/README.md#rodar)).
 
 O hook de commit roda o que cobre a pasta que mudou. As provas, não: mudou o servidor, rode as três.
 
@@ -114,4 +114,4 @@ Gasta da sua conta. Um agente só roda com autorização da pessoa.
   provas em Node, que não entram nessa conta.
 - A web no servidor Go e a interface React.
 
-O histórico da suíte em TypeScript, com o que já falhou de verdade, está em [`testes/`](testes/).
+O registro das suítes, com o que já falhou de verdade, está em [`testes/`](testes/README.md), por linguagem.

@@ -7,17 +7,17 @@ motor instalado, o servidor passa a ser Go, e o Express só sai quando o servido
 
 | Componente | Onde | Estado |
 |---|---|---|
-| Conversas, projeto, git, modelos, `/ws`, `/digest`, `/test` | `src/my-agent-server` | ✅ pronto, com provas |
-| `read`, `write`, `bash`, perguntas e plano de tarefas | `src/my-agent-server/motor` | ✅ pronto |
+| Conversas, projeto, git, modelos, `/ws`, `/digest`, `/test` | `server/go` | ✅ pronto, com provas |
+| `read`, `write`, `bash`, perguntas e plano de tarefas | `server/ts/motor` | ✅ pronto |
 | Aprovação em lote | servidor Go e TUI em Go | ✅ com seleção parcial; a TUI atual e a web ainda perguntam uma por uma |
 | Perguntas, plano e Tester na TUI em Go | `src/tui-teste/bubble` | ✅ pronto; o plano ainda some se o servidor reiniciar (fase 3d) |
-| Níveis de Thinking e códigos de erro na API | `src/my-agent-server` | ✅ pronto; só a TUI em Go usa |
+| Níveis de Thinking e códigos de erro na API | `server/go` | ✅ pronto; só a TUI em Go usa |
 | TUI atual (OpenTUI) no servidor Go | `tui/` | ✅ funciona; sozinha, ainda liga o Express |
 | TUI em Go (Bubble Tea) | `src/tui-teste` | 🟡 o comando `my-agent` a abre em qualquer pasta; [o que falta](../TODO.md#tui-em-go) |
 | Web no servidor Go | `web/client` | ⬜ não testada; o servidor recusa a origem do Vite |
 | `ciel_map`, enhancer, providers, uploads, MCP e delegação | — | ⬜ pendente |
 | `ciel-policy` neste repositório | — | ⬜ pendente; **sem ele, quem clona não roda o servidor Go** |
-| Express e SDK da Anthropic | `web/server`, `src/agents`, `src/core` | 🔵 caminho padrão até a fase 4 |
+| Express e SDK da Anthropic | `web/server`, `src/anthropic-sdk/ts/agents`, `src/anthropic-sdk/ts/core` | 🔵 caminho padrão até a fase 4 |
 
 ## Ordem
 
@@ -47,7 +47,7 @@ depois dele.
 
 ### 2. Enhancer
 
-- Portar `src/agents/enhance.ts`: as mesmas instruções e os 5 últimos pares de `prompt_examples`. O `/ws` do
+- Portar `src/anthropic-sdk/ts/agents/enhance.ts`: as mesmas instruções e os 5 últimos pares de `prompt_examples`. O `/ws` do
   servidor Go já grava os pares; falta a rota.
 - Rodar em um motor à parte, sem ferramentas, como o `/test`.
 - **Pronto quando:** com modelo falso, a resposta tem os mesmos campos do Express, os pares chegam ao modelo e
@@ -99,9 +99,9 @@ Independentes entre si; cada um entra com a sua verificação.
 
 Estas peças só existem no caminho do Express. Antes da fase 4, cada uma precisa ser portada ou aposentada:
 
-- guardião e RAG (`src/agents/guardian.ts`, `consultor.ts`, `src/rag`);
-- subagentes (`src/agents/subagents.ts`);
-- portão de delegação (`src/core/delegation-gate.ts`);
+- guardião e RAG (`src/anthropic-sdk/ts/agents/guardian.ts`, `consultor.ts`, `src/anthropic-sdk/ts/rag`);
+- subagentes (`src/anthropic-sdk/ts/agents/subagents.ts`);
+- portão de delegação (`src/anthropic-sdk/ts/core/delegation-gate.ts`);
 - `guard.ts`, cujo papel no servidor Go é da política.
 
 ## Como conferir

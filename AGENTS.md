@@ -13,10 +13,10 @@ tela ↔ my-agent-server (Go) ↔ motor/entrada.mjs ↔ pi (npm)
                                ciel-policy (Go)
 ```
 
-- `src/my-agent-server/`: servidor novo, em Go. `src/pi-sdk/`: instalação do pi, em versão exata.
+- Pastas: o papel, depois a linguagem ([ADR 0005](docs/adr/0005-pastas-por-papel-e-linguagem.md)). Experiência em `labs/`.
+- `server/go/`: servidor novo. `server/ts/`: `motor/` e o comando `my-agent`. `src/pi-sdk/`: pi instalado, versão exata.
 - `src/tui-teste/`: TUI nova, em Go. `bubble/` desenha e importa `chat/`, nunca o contrário.
-- `tui/` e `web/client/`: telas em uso. Falam só `/api` e `/ws`.
-- `web/server/`, `src/agents/`, `src/core/`: servidor antigo (Express), caminho padrão até o fim do porte.
+- Em uso até o fim do porte: `tui/` e `web/client/` (só `/api` e `/ws`), `web/server/` (Express), `src/anthropic-sdk/ts/`.
 - Antes de mexer em arquivo compartilhado, ver quem depende dele com o `project-map`.
 
 ## Onde está cada coisa
@@ -38,7 +38,7 @@ tela ↔ my-agent-server (Go) ↔ motor/entrada.mjs ↔ pi (npm)
 - Antes de propor ferramenta nova, procurar em `~/projetos/ciel/cmd` e `~/projetos/ciel/.artifacts`.
 - Não alterar `~/projetos/ciel`. Só usar os binários dele.
 - Já existe, não refazer: `ciel-map` (mapa para o agente), `project-map` (mapa para a pessoa), enhancer
-  (`src/agents/enhance.ts`), `/digest` e `ciel-export` (sessões e documentos grandes; não escrever script para isso).
+  (`src/anthropic-sdk/ts/agents/enhance.ts`), `/digest` e `ciel-export` (sessões e documentos grandes; não escrever script para isso).
 
 ## Go
 

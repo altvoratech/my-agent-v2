@@ -11,23 +11,24 @@ Servidor em Go que vai substituir o Express. Fica entre as telas e o motor (pi).
 - `internal/server/ws.go`: `/ws`, a língua da TUI e da web do my-agent. Traduz os eventos e grava cada ferramenta.
 - `internal/server/web.go`, `chats.go`, `events.go`, `stream.go`: conversa com o motor, vinda do `ciel-server`.
 - `internal/server/tester.go`: o `/test`, num motor à parte. Só a pessoa roda; o modelo não chama.
-- `motor/entrada.mjs`: traduz o que o pi não tem e consulta a política. Se a ponte não responder, recusa o prompt.
-- `motor/ponte.ts`: extensão do pi. Guarda o modo, pergunta antes de cada ferramenta e traz
+- `../ts/motor/entrada.mjs`: traduz o que o pi não tem e consulta a política. Se a ponte não responder, recusa o prompt.
+- `../ts/motor/ponte.ts`: extensão do pi. Guarda o modo, pergunta antes de cada ferramenta e traz
   `ask_question` (perguntas à pessoa) e `tasklist` (plano; as regras ficam em `internal/tasklist`).
 
 ## Rodar
 
     go build -o bin/my-agent-server . && go test ./...
+    cd ../../testes/ts
     node prova.mjs             # motor: 15 verificações
     node prova-api.mjs         # compara cada rota com o Express: 40 verificações
     node prova-ws.mjs          # /ws: 50 verificações
     node prova-ws.mjs tui      # abre a TUI do my-agent em cima do pi, com modelo falso
     node prova.mjs tela 4819   # abre a tela do Ciel, com modelo falso
 
-Com modelo de verdade e login guardado em `~/.my-agent`. O comando abre a [TUI em Go](../tui-teste/README.md),
+Com modelo de verdade e login guardado em `~/.my-agent`. O comando abre a [TUI em Go](../../src/tui-teste/README.md),
 que liga este servidor ou usa o que já está aberto. Compile os dois antes:
 
-    ln -s "$PWD/real.mjs" ~/.local/bin/my-agent   # uma vez só, nesta pasta
+    ln -s "$PWD/server/ts/real.mjs" ~/.local/bin/my-agent   # uma vez só, na raiz do repositório
     my-agent login openai-codex
     my-agent modelos
     my-agent                   # abre na pasta do terminal; ou my-agent ~/projeto
@@ -42,7 +43,7 @@ Com a conta do Claude (`login anthropic`), o pi avisa na tela dele que o uso sai
 usage", cobrado por token. A TUI atual não mostra esse aviso; a TUI em Go mostra junto do custo.
 
 O `read` recusa arquivos com cara de segredo (`.env`, chaves, `auth.json`, `.ssh`...) e
-pergunta antes de ler fora do projeto. A regra está em `motor/entrada.mjs`, porque o
+pergunta antes de ler fora do projeto. A regra está em `../ts/motor/entrada.mjs`, porque o
 `ciel-policy` libera toda leitura; ela olha o nome do arquivo, não o conteúdo.
 
 O `bash` pergunta a cada comando. Com "sempre" na TUI ele para de perguntar, menos no que a
@@ -53,7 +54,7 @@ descuido, não isolamento: um script do projeto ainda lê o que a sua conta lê.
 Quando o modelo pede várias ferramentas na mesma mensagem, o motor pergunta uma por vez. O pedido
 (`approval_request`) leva em `next` as que vêm depois, e em `toolId` a chamada em questão, para a tela mostrar
 todas juntas. Quem responde a cada uma continua sendo a tela: a que muda depois de aprovada, ou que a política
-marca, tem que ser perguntada de novo. Por ora só o [protótipo em Go](../tui-teste/README.md) usa isso. A espera
+marca, tem que ser perguntada de novo. Por ora só o [protótipo em Go](../../src/tui-teste/README.md) usa isso. A espera
 pela resposta não entra no tempo da ferramenta.
 
 No `/test` os comandos rodam sem perguntar, porque rodar `/test` já é a autorização; o que a
@@ -72,7 +73,7 @@ segredos por nome de campo ocultos e textos cortados em 2 KB. A saída inteira, 
 fica em `tool_outputs` e sai em `GET /api/tools/{id}`, para a tela que expande a ferramenta. A política libera a pasta temporária do sistema sem perguntar.
 
 Ainda vem de `~/projetos/ciel` (ou `CIEL_DIR`): o programa `ciel-policy` e a tela
-usada na prova. Sem ele o servidor não funciona. O pi vem de `../pi-sdk`
+usada na prova. Sem ele o servidor não funciona. O pi vem de `../../src/pi-sdk`
 (`npm ci --ignore-scripts` naquela pasta). A decisão está na [ADR 0002](../../docs/adr/0002-pi-como-motor.md).
 
 ## Digest

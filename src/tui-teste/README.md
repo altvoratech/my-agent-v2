@@ -1,6 +1,6 @@
 # Protótipo da TUI em Go
 
-Tela de conversa com Bubble Tea, sobre o [my-agent-server](../my-agent-server/README.md). É a base da TUI
+Tela de conversa com Bubble Tea, sobre o [my-agent-server](../../server/go/README.md). É a base da TUI
 definitiva, a última fase do [porte](../../docs/porte-go.md). O comando `my-agent` já a abre; a `tui/` continua em
 `npm run tui`.
 

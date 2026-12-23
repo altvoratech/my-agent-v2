@@ -16,19 +16,19 @@ definir agentes.
 
 | Prompt | Onde | Tamanho |
 |---|---|---|
-| Ciel (agente principal) | `src/prompts/ciel.md` | 24 linhas |
-| Subagentes | `src/agents/subagents.ts` (inline) | 6 definições |
-| Juiz do portão | `src/core/delegation-gate.ts` → `JUDGE_SYSTEM` | inline |
-| Guardião | `src/agents/guardian.ts` | inline |
-| Enhancer | `src/agents/enhance.ts` | inline |
-| Tester | `src/agents/tester.ts` → `TESTER_SYSTEM` | inline |
+| Ciel (agente principal) | `src/anthropic-sdk/ts/prompts/ciel.md` | 24 linhas |
+| Subagentes | `src/anthropic-sdk/ts/agents/subagents.ts` (inline) | 6 definições |
+| Juiz do portão | `src/anthropic-sdk/ts/core/delegation-gate.ts` → `JUDGE_SYSTEM` | inline |
+| Guardião | `src/anthropic-sdk/ts/agents/guardian.ts` | inline |
+| Enhancer | `src/anthropic-sdk/ts/agents/enhance.ts` | inline |
+| Tester | `src/anthropic-sdk/ts/agents/tester.ts` → `TESTER_SYSTEM` | inline |
 
-O `loadPrompt()` (`src/prompts/loader.ts`) já separa conteúdo de código e faz
+O `loadPrompt()` (`src/anthropic-sdk/ts/prompts/loader.ts`) já separa conteúdo de código e faz
 substituição de `{{chave}}`. Só o `ciel.md` usa; o resto é string no `.ts`.
 
 ### O que descobrir antes de mexer
 
-**O `ciel.md` não é o system prompt — é um `append`.** `src/agents/runtime.ts:55-57`:
+**O `ciel.md` não é o system prompt — é um `append`.** `src/anthropic-sdk/ts/agents/runtime.ts:55-57`:
 
 ```ts
 systemPrompt: spec.rawPrompt
@@ -48,7 +48,7 @@ de ferramenta que o preset carrega — o `ciel.md` hoje é escrito para
 ### Correção que vai junto de qualquer jeito
 
 O `JUDGE_SYSTEM` faz o juiz citar **`Explore`**, mas o subagente deste repo se
-chama **`explorer`** (`src/agents/subagents.ts`). Medido na primeira execução
+chama **`explorer`** (`src/anthropic-sdk/ts/agents/subagents.ts`). Medido na primeira execução
 real do e2e: a lacuna devolvida foi *"delegue ao Explore"*. Em modo observação é
 cosmético; com `DELEGATION_GATE=on` o modelo recebe instrução para chamar um
 subagente que não existe.

@@ -1,7 +1,7 @@
 # Portão de delegação
 
 **Status:** fase 1 implementada · default = **observação** (grava, não bloqueia)
-**Código:** `src/core/delegation-gate.ts` · `src/core/turn-tracker.ts`
+**Código:** `src/anthropic-sdk/ts/core/delegation-gate.ts` · `src/anthropic-sdk/ts/core/turn-tracker.ts`
 **Registro:** tabela `delegation_audits` em `web/server/chat-store.ts`
 
 Este documento explica **por que** o portão existe e como ele decide. O que a
@@ -12,13 +12,13 @@ suíte prova sobre ele está em [`testes/`](../testes/).
 ## O problema, medido
 
 O agente principal deste repositório orquestra subagentes especialistas
-(`src/agents/subagents.ts`). Um deles, o `explorer`, é **read-only** (`Read`,
+(`src/anthropic-sdk/ts/agents/subagents.ts`). Um deles, o `explorer`, é **read-only** (`Read`,
 `Glob`, `Grep`) e roda em **haiku**. Ele existe justamente para absorver
 investigação de código.
 
 Medição sobre `logs/app.jsonl` — período de 04 a 10 de julho de 2026, **323
 chamadas de tool**, todas de sessões do agente principal (os eventos
-`tool.pre`/`tool.post` só são emitidos por `src/core/hooks.ts`, usado apenas por
+`tool.pre`/`tool.post` só são emitidos por `src/anthropic-sdk/ts/core/hooks.ts`, usado apenas por
 `main-agent.ts` e `tester.ts`):
 
 ```
@@ -135,7 +135,7 @@ para calibrar o limiar antes de o bloqueio valer a pena.
 ## O que ainda não está resolvido
 
 Quatro pontos abertos, documentados em
-[`testes/o-que-melhorar.md`](../testes/o-que-melhorar.md) — entre eles o
+[`testes/ts/o-que-melhorar.md`](../testes/ts/o-que-melhorar.md) — entre eles o
 `HEAVY_TOOLS` incluir `Bash`/`Edit`/`Write` (que sozinhos somam mais da metade
 das chamadas medidas) e o juiz decidir sem receber o pedido original do usuário.
 

@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 )
 
-// O registro segue src/core/logger.ts: um arquivo JSON por linha, para jq, e um
+// O registro segue src/anthropic-sdk/ts/core/logger.ts: um arquivo JSON por linha, para jq, e um
 // legível, que também aparece no terminal. Os nomes de evento são os mesmos.
 var journal io.Writer = io.Discard
 

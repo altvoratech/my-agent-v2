@@ -6,6 +6,7 @@
 | [0002](0002-pi-como-motor.md) | pi como motor instalado, servidor em Go | Aceita, em andamento |
 | [0003](0003-componentes-da-tui.md) | Uma janela, uma língua e dados da API na TUI em Go | Aceita |
 | [0004](0004-verificacoes-e-nomes.md) | Uma verificação para commit, push e CI; nomes em inglês | Aceita |
+| [0005](0005-pastas-por-papel-e-linguagem.md) | Pastas por papel e linguagem; experiências em `labs/` | Aceita |
 
 ## Quando escrever
 

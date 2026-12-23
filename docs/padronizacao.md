@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: { go-version-file: src/my-agent-server/go.mod, cache-dependency-path: 'src/*/go.sum' }
+        with: { go-version-file: server/go/go.mod, cache-dependency-path: '**/go.sum' }
       - run: bash scripts/check.sh go
   ts:
     runs-on: ubuntu-latest
@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: { go-version-file: src/my-agent-server/go.mod, cache: false } # os testes dos hooks usam Go
+        with: { go-version-file: server/go/go.mod, cache: false } # os testes dos hooks usam Go
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version: 24.22.0, cache: npm, cache-dependency-path: '**/package-lock.json' }
       - run: npm ci --ignore-scripts --no-audit --no-fund
@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false, fetch-depth: 0 }
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: { go-version-file: src/my-agent-server/go.mod, cache-dependency-path: 'src/*/go.sum' }
+        with: { go-version-file: server/go/go.mod, cache-dependency-path: '**/go.sum' }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version: 24.22.0 }
       - run: bash scripts/check.sh security
@@ -90,14 +90,14 @@ Um commit por linha, só com `git mv` e referências, sem mudar comportamento.
 | `chat/`: `aprovar`, `nomes`, `pergunta`, `texto`; teste `rede` | `approve`, `tools`, `question`, `text`; `network` | `nomes.go` descreve ferramentas |
 
 - [ ] Por commit: `npm run check`, as três provas e nenhuma diferença nas telas de referência.
-- [ ] No fim, os nomes antigos só aparecem em `CHANGELOG.md`, `docs/adr/` e `testes/`.
+- [ ] No fim, os nomes antigos só aparecem em `CHANGELOG.md`, `docs/adr/` e `testes/ts/o-que-falhou.md`.
 - [ ] O comando `my-agent` da pessoa é um link para `real.mjs`, fora do repositório. Pedir antes de refazer.
 
 ## Limpeza
 
 Mostrar a lista à pessoa e apagar só o que ela confirmar, um commit por item.
 
-- [ ] `src/pi-rpc-go/` e os exemplos `src/pi-sdk/01-*.ts` a `15-*.ts`, que são só referência.
+- [ ] `labs/`, que é só referência.
 - [ ] `tui/`, `bin/my-agent-tui`, `bunfig.toml` e as dependências do OpenTUI, com os `overrides` de `parse5` e
       `seroval`, que só existem por causa dele.
 - [ ] `scripts/e2e-portao.ts`, `docs/portao-delegacao.md` e `docs/caminho-express.md`, conforme a
