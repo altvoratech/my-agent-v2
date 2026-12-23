@@ -25,7 +25,7 @@ try {
   msg.run("m1", u(1), "user", "olá <b>&", "2026-01-01T00:00:01.000Z", '["/uploads/x.png"]', null); msg.run("z", u(1), "thinking", "pensa", "2026-01-01T00:00:02.000Z", null, null); msg.run("b", u(1), "assistant", "oi", "2026-01-01T00:00:02.000Z", null, "Ciel");
   for (const [p, t] of [[R, "3"], [`${S}/solta`, "4"], [`${S}/sumiu`, "5"]]) db.prepare("INSERT INTO recent_projects VALUES(?,?)").run(p, `2026-01-0${t}T00:00:00.000Z`);
   db.exec(`VACUUM INTO '${S}/b.db'`); db.close();
-  const G = await espera(liga(join(AQUI, "bin/my-agent-server"), ["-db", `${S}/b.db`], { MY_AGENT_DIR: `${S}/perfil` }), /(http:\/\/\S+)/);
+  const G = await espera(liga(join(AQUI, "../../server/go/bin/my-agent-server"), ["-db", `${S}/b.db`], { MY_AGENT_DIR: `${S}/perfil` }), /(http:\/\/\S+)/);
   const pede = async (base, metodo, rota, corpo) => { const r = await fetch(base + rota, { method: metodo, headers: corpo ? { "Content-Type": "application/json" } : {}, body: corpo && JSON.stringify(corpo), signal: AbortSignal.timeout(15000) }); return { status: r.status, corpo: await r.json() }; };
   // Só o que é aleatório ou mensagem de erro do sistema fica de fora da comparação.
   const novo = r => { const c = structuredClone(r); if (c.status === 200 && c.corpo?.error) c.corpo.error = "(erro)"; for (const o of [c.corpo].flat()) if (o?.updatedAt > "2026-02") { o.updatedAt = "(agora)"; if (o.createdAt > "2026-02") { o.createdAt = "(agora)"; o.id = "(novo)"; } } return c; };

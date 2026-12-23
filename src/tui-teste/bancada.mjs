@@ -45,7 +45,7 @@ func main() {
 > Uma citação curta.
 
 Fim.`;
-const { sobe } = await import("../../server/go/modelo.mjs"), falso = await sobe();
+const { sobe } = await import("../../testes/ts/modelo.mjs"), falso = await sobe();
 // Na frente do modelo falso: "markdown" devolve a amostra aos pedaços; "longo" repete 15 vezes.
 const m = createServer(async (q, r) => { let b = ""; for await (const c of q) b += c; const ult = JSON.parse(b).messages.at(-1), t = JSON.stringify(ult.content);
   if (ult.role === "user" && /markdown|longo/i.test(t)) { r.writeHead(200, { "Content-Type": "text/event-stream" }); const manda = (delta, fim = null, mais = {}) => r.write(`data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", model: "falso", choices: [{ index: 0, delta, finish_reason: fim }], ...mais })}\n\n`);

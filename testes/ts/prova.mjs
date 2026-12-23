@@ -12,7 +12,7 @@ writeFileSync(`${S}/proj/dentro/a.txt`, "oi do arquivo\n");
 const m = await sobe();
 writeFileSync(`${P}/models.json`, JSON.stringify({ providers: { bancada: { baseUrl: `http://127.0.0.1:${m.address().port}/v1`, apiKey: "x", api: "openai-completions", models: [{ id: "falso-1" }, { id: "falso-2" }] } } }));
 writeFileSync(`${P}/settings.json`, JSON.stringify({ defaultProvider: "bancada", defaultModel: "falso-1" }));
-const p = spawn(join(import.meta.dirname, "bin/my-agent-server"), ["-port", tela ? (process.argv[3] ?? "4819") : "0", "-web", `${CIEL}/web/dist`], { cwd: `${S}/proj/dentro`, env: { PATH: process.env.PATH, HOME: `${S}/casa`, TMPDIR: `${S}/tmp`, CIEL_DIR: CIEL, MY_AGENT_DIR: P, PI_OFFLINE: "1" }, stdio: ["ignore", tela ? "inherit" : "pipe", tela ? "inherit" : "pipe"] });
+const p = spawn(join(import.meta.dirname, "../../server/go/bin/my-agent-server"), ["-port", tela ? (process.argv[3] ?? "4819") : "0", "-web", `${CIEL}/web/dist`], { cwd: `${S}/proj/dentro`, env: { PATH: process.env.PATH, HOME: `${S}/casa`, TMPDIR: `${S}/tmp`, CIEL_DIR: CIEL, MY_AGENT_DIR: P, PI_OFFLINE: "1" }, stdio: ["ignore", tela ? "inherit" : "pipe", tela ? "inherit" : "pipe"] });
 let codigo = 1;
 p.on("exit", () => { m.close(); rmSync(S, { recursive: true, force: true }); process.exit(tela ? 0 : codigo); });
 for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => p.kill("SIGTERM"));

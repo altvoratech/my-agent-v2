@@ -101,11 +101,11 @@ Ordenado por risco, não por facilidade.
 
 | Módulo | Por que importa |
 |---|---|
-| **`src/agents/guardian.ts` + `consultor.ts`** | O RAG inteiro sem um único teste — e já sabemos que ele nunca é chamado em produção. Antes de testar, decidir se o guardião fica como está. |
+| **`src/anthropic-sdk/ts/agents/guardian.ts` + `consultor.ts`** | O RAG inteiro sem um único teste — e já sabemos que ele nunca é chamado em produção. Antes de testar, decidir se o guardião fica como está. |
 | **`web/server/session.ts` + `ai-client.ts`** | Ciclo de sessão e transporte WS. É onde o `chatId` se perdeu e ninguém viu. |
-| `src/agents/main-agent.ts` + `runtime.ts` | Montagem das options: se o `Stop` ou o `allowedTools` mudar por acidente, nada acusa. |
-| `src/rag/index.ts` + `db.ts` | Indexação e Neon. Difícil de testar sem banco; talvez só integração. |
-| `src/agents/enhance.ts`, `tester.ts` | Prompt enhancer e runner. |
+| `src/anthropic-sdk/ts/agents/main-agent.ts` + `runtime.ts` | Montagem das options: se o `Stop` ou o `allowedTools` mudar por acidente, nada acusa. |
+| `src/anthropic-sdk/ts/rag/index.ts` + `db.ts` | Indexação e Neon. Difícil de testar sem banco; talvez só integração. |
+| `src/anthropic-sdk/ts/agents/enhance.ts`, `tester.ts` | Prompt enhancer e runner. |
 | `tui/` | A TUI inteira. Custo alto, risco baixo — falha visível na hora. |
 
 ---

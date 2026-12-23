@@ -47,7 +47,7 @@ Coberto em `hooks.test.ts` (o hook filtra), `turn-tracker.test.ts` (o acumulador
 
 ## 6. A suíte é rápida o bastante para rodar sempre
 
-**162 casos em ~1 s.** Nenhuma chamada de modelo, nenhum acesso de rede, SQLite em memória. É rápida porque a lógica decisória foi extraída para funções puras (`classifyTurn`, `parseVerdict`, `groupConsecutive`, `chunkMarkdown`) e porque as dependências caras entram por injeção (`judgeFn`, `onAudit`).
+**163 casos em ~1 s.** Nenhuma chamada de modelo, nenhum acesso de rede, SQLite em memória. É rápida porque a lógica decisória foi extraída para funções puras (`classifyTurn`, `parseVerdict`, `groupConsecutive`, `chunkMarkdown`) e porque as dependências caras entram por injeção (`judgeFn`, `onAudit`).
 
 Isso não é detalhe de performance: uma suíte de 20 segundos deixa de ser rodada, e uma que não é rodada não protege nada.
 

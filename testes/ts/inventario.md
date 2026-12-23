@@ -1,24 +1,25 @@
-# Inventário — 162 casos em 10 arquivos
+# Inventário — 163 casos em 11 arquivos
 
 ## Por área
 
 | Área | Arquivo | Casos | Chama modelo? | Toca disco? |
 |---|---|---:|---|---|
-| Segurança | `src/core/guard.test.ts` | 63 | não | não |
-| RAG (chunking) | `src/rag/chunker.test.ts` | 27 | não | não |
-| Portão — unidade | `src/core/delegation-gate.test.ts` | 24 | não | não |
-| Portão — acumulador | `src/core/turn-tracker.test.ts` | 7 | não | não |
-| Portão — hook | `src/core/hooks.test.ts` | 2 | não | não |
+| Segurança | `src/anthropic-sdk/ts/core/guard.test.ts` | 63 | não | não |
+| RAG (chunking) | `src/anthropic-sdk/ts/rag/chunker.test.ts` | 27 | não | não |
+| Portão — unidade | `src/anthropic-sdk/ts/core/delegation-gate.test.ts` | 24 | não | não |
+| Portão — acumulador | `src/anthropic-sdk/ts/core/turn-tracker.test.ts` | 7 | não | não |
+| Portão — hook | `src/anthropic-sdk/ts/core/hooks.test.ts` | 2 | não | não |
 | Portão — integração | `web/server/delegation-gate.integration.test.ts` | 6 | não (juiz stub) | SQLite `:memory:` |
 | Store | `web/server/chat-store.test.ts` | 1 | não | SQLite `:memory:` |
 | UI (agrupamento) | `web/client/components/toolPanelGrouping.test.ts` | 8 | não | não |
+| Guardião (catálogo) | `src/anthropic-sdk/ts/agents/consultor.test.ts` | 1 | não | lê `sources/manifest.json` |
 | TUI (campo de mensagem) | `tui/composer.test.ts` | 10 | não | não |
 | TUI (linha da ferramenta) | `tui/toolLine.test.ts` | 14 | não | não |
 | **E2E (opt-in)** | `scripts/e2e-portao.ts` | — | **sim, haiku real** | banco temporário |
 
 ---
 
-## `src/core/guard.test.ts` — 63 casos
+## `src/anthropic-sdk/ts/core/guard.test.ts` — 63 casos
 
 A camada de segurança. É o único teste que protege contra dano real.
 
@@ -31,7 +32,7 @@ A camada de segurança. É o único teste que protege contra dano real.
 - **Ferramentas de leitura** (4): `Read`, `Glob`, `Grep` e `LS` passam.
 - **Forma do retorno** (2): `deny` inclui `hook_event_name` e `permissionDecisionReason`; `createGuardedHooks` devolve `PreToolUse` e `PostToolUse`.
 
-## `src/rag/chunker.test.ts` — 27 casos
+## `src/anthropic-sdk/ts/rag/chunker.test.ts` — 27 casos
 
 O maior conjunto do projeto, e o mais antigo. Cobre `chunkMarkdown`/`splitUnits`.
 
@@ -42,7 +43,7 @@ O maior conjunto do projeto, e o mais antigo. Cobre `chunkMarkdown`/`splitUnits`
 - **Invariantes** (4): determinismo, sem chunks vazios, tudo trimmado, sentinelas presentes.
 - **Fixture realista** (3): produz chunks válidos, respeita `MAX_CHUNK` salvo código, preserva blocos `bash`/`env`.
 
-## `src/core/delegation-gate.test.ts` — 24 casos
+## `src/anthropic-sdk/ts/core/delegation-gate.test.ts` — 24 casos
 
 O núcleo do portão, em quatro blocos.
 
@@ -58,11 +59,11 @@ Extrai JSON com texto em volta · devolve `null` sem JSON, com JSON malformado, 
 **`createDelegationGate` — orquestração (11)**
 Libera sem chamar juiz em turno leve e em turno que delegou · bloqueia com a lacuna quando o juiz diz `ok:false` · **fail-open** quando o juiz lança, devolve `null`, ou **nunca resolve** (C1) · anti-loop libera sem auditar · anti-loop drena o acumulador (tools não vazam) · modo observação grava mas não bloqueia · grava também os turnos liberados pela camada determinística · turno pegajoso não sobe ao juiz.
 
-## `src/core/turn-tracker.test.ts` — 7 casos
+## `src/anthropic-sdk/ts/core/turn-tracker.test.ts` — 7 casos
 
 Acumula, sem limite, seria vazamento (I1) · isola sessões · zera no `takeTurn` · **ignora chamadas de subagente** (o filtro load-bearing) · cap de 200 tools por sessão · evicção acima de 50 sessões · pegajosidade dura exatamente um turno.
 
-## `src/core/hooks.test.ts` — 2 casos
+## `src/anthropic-sdk/ts/core/hooks.test.ts` — 2 casos
 
 `onPreToolUse` registra a tool do agente principal · e ignora a disparada de dentro de subagente (`agent_id` presente).
 
@@ -76,6 +77,10 @@ Fiação real ponta a ponta: hook real → tracker real → gate real → **SQLi
 4. Subagente não conta: 10 Reads de subagente + 1 `Agent` do principal fica leve.
 5. Pegajosidade ponta a ponta.
 6. `toolCounts` é JSON parseável e bate; `chatId` gravado é o passado.
+
+## `src/anthropic-sdk/ts/agents/consultor.test.ts` — 1 caso
+
+O catálogo de fontes (`sources/manifest.json`) é encontrado. Sem ele, a lista volta vazia e sem erro.
 
 ## `web/server/chat-store.test.ts` — 1 caso
 
@@ -107,9 +112,9 @@ Rodado pela primeira vez em 2026-07-25; o que ele revelou está em [o-que-falhou
 
 | Módulo | Risco |
 |---|---|
-| `src/agents/guardian.ts`, `consultor.ts` | O RAG inteiro — retrieval, ancoragem, MCP in-process. Nenhum teste. |
-| `src/agents/main-agent.ts`, `runtime.ts`, `subagents.ts` | Montagem de options, elenco de subagentes, preset. Coberto só indiretamente. |
-| `src/agents/enhance.ts`, `tester.ts` | Prompt enhancer e runner de teste. |
+| `src/anthropic-sdk/ts/agents/guardian.ts`, `consultor.ts` | O RAG inteiro — retrieval, ancoragem, MCP in-process. Só o caminho do catálogo tem teste. |
+| `src/anthropic-sdk/ts/agents/main-agent.ts`, `runtime.ts`, `subagents.ts` | Montagem de options, elenco de subagentes, preset. Coberto só indiretamente. |
+| `src/anthropic-sdk/ts/agents/enhance.ts`, `tester.ts` | Prompt enhancer e runner de teste. |
 | `web/server/server.ts`, `session.ts`, `ai-client.ts` | Transporte WebSocket e ciclo de sessão. |
-| `src/rag/index.ts`, `db.ts` | Indexação e acesso ao Neon. |
+| `src/anthropic-sdk/ts/rag/index.ts`, `db.ts` | Indexação e acesso ao Neon. |
 | `tui/` | As telas e a conexão. Só o campo de mensagem e a linha da ferramenta têm teste. |

@@ -1,37 +1,15 @@
-# Testes — my-agent-v2
+# Testes
 
-> Como rodar tudo, em todas as linguagens: [TESTING.md](../TESTING.md). Esta pasta é o registro histórico da suíte em TypeScript.
+Registro do que é testado, do que já falhou e do que falta, uma pasta por linguagem. Como rodar tudo:
+[TESTING.md](../TESTING.md).
 
-Registro do que é testado, do que já falhou de verdade, e do que falta.
-Última atualização: **2026-12-22** (números e e2e; o restante é de 2026-07-25).
-
-## Panorama
-
-| | |
+| Pasta | O que há |
 |---|---|
-| Runner | Vitest 4 (`environment: node`) |
-| Comando | `npm test` · `npm run test:watch` |
-| Arquivos | 10 |
-| Casos | **162**, todos passando |
-| Cobertura por chamada de modelo | **zero** — nenhum teste da suíte padrão chama LLM |
-| Verificação com modelo real | `npm run e2e:portao` (opt-in, gasta token; [primeira execução em 2026-07-25](o-que-falhou.md)) |
-| Código em Go | fora do `npm test`: ver [TESTING.md](../TESTING.md) |
+| [`go/`](go/README.md) | relato da suíte em Go: servidor e TUI |
+| [`ts/`](ts/README.md) | relatos da suíte em TypeScript e as provas de ponta a ponta |
 
-## Documentos
+As provas (`ts/prova*.mjs`) e o modelo falso (`ts/modelo.mjs`) são em Node, mas provam o servidor em Go com o pi de
+verdade.
 
-| Documento | O que responde |
-|---|---|
-| [inventario.md](inventario.md) | O que existe hoje, arquivo por arquivo, caso por caso |
-| [o-que-deu-certo.md](o-que-deu-certo.md) | O que a suíte de fato prova — e por que se pode confiar nela |
-| [o-que-falhou.md](o-que-falhou.md) | Falhas reais encontradas: bugs, testes que passavam errado, e o que só apareceu em produção |
-| [o-que-melhorar.md](o-que-melhorar.md) | Lacunas, decisões pendentes e próximos passos, priorizados |
-
-## Princípios em vigor
-
-**Nenhum teste da suíte padrão chama modelo.** Determinismo e velocidade acima de fidelidade: a suíte roda em ~1 s. O que exige modelo real vive num script opt-in, fora do `npm test`.
-
-**Lógica testável é extraída para função pura.** `classifyTurn`, `parseVerdict`, `chunkMarkdown`, `groupConsecutive` — todas puras, todas testadas sem mock. Quando algo é difícil de testar, o sinal é que a fronteira está no lugar errado.
-
-**Dependência entra por injeção, não por import.** O portão recebe `judgeFn` e `onAudit` como parâmetros. Isso é o que permite testar a orquestração inteira sem banco e sem modelo — e é também o que mantém `src/core/` livre de `web/`.
-
-**Teste que passaria com a implementação errada não é teste.** Dois casos assim foram encontrados e corrigidos nesta sessão — ver [o-que-falhou.md](o-que-falhou.md).
+O teste de unidade fica ao lado do código que ele prova, e não aqui: em Go, só um arquivo da mesma pasta enxerga o
+interior do pacote.
