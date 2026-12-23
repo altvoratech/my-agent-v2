@@ -13,7 +13,7 @@ motor instalado, o servidor passa a ser Go, e o Express só sai quando o servido
 | Perguntas, plano e Tester na TUI em Go | `src/tui-teste/bubble` | ✅ pronto; o plano ainda some se o servidor reiniciar (fase 3d) |
 | Níveis de Thinking e códigos de erro na API | `src/my-agent-server` | ✅ pronto; só a TUI em Go usa |
 | TUI atual (OpenTUI) no servidor Go | `tui/` | ✅ funciona; sozinha, ainda liga o Express |
-| TUI em Go (Bubble Tea) | `src/tui-teste` | 🟡 protótipo escolhido; [o que falta](../TODO.md#tui-em-go) |
+| TUI em Go (Bubble Tea) | `src/tui-teste` | 🟡 o comando `my-agent` a abre em qualquer pasta; [o que falta](../TODO.md#tui-em-go) |
 | Web no servidor Go | `web/client` | ⬜ não testada; o servidor recusa a origem do Vite |
 | `ciel_map`, enhancer, providers, uploads, MCP e delegação | — | ⬜ pendente |
 | `ciel-policy` neste repositório | — | ⬜ pendente; **sem ele, quem clona não roda o servidor Go** |
@@ -22,7 +22,8 @@ motor instalado, o servidor passa a ser Go, e o Express só sai quando o servido
 ## Ordem
 
 Em 2026-12-22 os componentes da TUI em Go ([ADR 0003](adr/0003-componentes-da-tui.md)) passaram à frente da
-fase 1, por escolha da pessoa. A próxima continua sendo o `ciel_map`; a [CI](padronizacao.md#ci) vem logo
+fase 1, por escolha da pessoa. No mesmo dia, abrir com um comando em qualquer pasta também passou à frente:
+ter que rodar `npm run` era o que impedia o uso. A próxima continua sendo o `ciel_map`; a [CI](padronizacao.md#ci) vem logo
 depois dele.
 
 | Fase | O que fazer | Depende de |

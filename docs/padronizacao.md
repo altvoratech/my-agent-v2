@@ -7,7 +7,7 @@ O que falta depois da [ADR 0004](adr/0004-verificacoes-e-nomes.md). Cada parte t
 |---|---|---|
 | Hooks, `scripts/check.sh` e regra de nomes | antes do `ciel_map` | ✅ |
 | [CI](#ci) | logo depois do `ciel_map` | ⬜ |
-| [A TUI liga o servidor](#a-tui-liga-o-servidor) | depois do Enhancer | ⬜ |
+| A TUI liga o servidor ([como funciona](../src/tui-teste/README.md)) | adiantada, antes do `ciel_map` | ✅ |
 | [Nomes pelo propósito](#nomes-pelo-propósito) | fases 4 e 5 | ⬜ |
 | [Limpeza](#limpeza) | fases 4 e 5 | ⬜ |
 
@@ -71,34 +71,6 @@ jobs:
 - [ ] Depois da fase 3a, um quarto job, `e2e`: compila servidor e política e roda as três provas. Antes disso não
       dá, porque o `ciel-policy` não está neste repositório.
 
-## A TUI liga o servidor
-
-```
-TUI sem -url → GET /healthz em 127.0.0.1:3001
-  ├ 200         → conecta; não encerra no fim
-  ├ ninguém     → liga my-agent-server -port 3001 -owned; encerra no fim
-  └ outro (Express) → liga em porta livre (-port 0); não mexe no outro
-TUI com -url  → só conecta, como hoje
-```
-
-Dois commits, primeiro o servidor e depois a tela.
-
-**Servidor.** Opção `-owned`: ele encerra quando a entrada padrão fecha **e** não há tela no `/ws`. Assim não sobra
-processo nem se a TUI for morta, e fechar a TUI que o ligou não derruba outra.
-
-- [ ] Testes: `TestOwnedStopsWithParent`, `TestOwnedWaitsForLastScreen`, `TestNotOwnedIgnoresStdin`.
-
-**Tela.** Pacote `src/tui-teste/launch`, que `chat/` não importa:
-
-- `Start(ctx, bin, addr, dir) (*Server, error)`, com `Server{URL, Shared}`. `Stop()` não faz nada se `Shared`.
-- `Env(environ) []string`: só as variáveis permitidas em `real.mjs`. Chave de API não chega ao servidor, porque
-  geraria cobrança.
-- Opção `-server`. O padrão parte do binário da TUI, nunca da pasta do projeto aberto.
-- `main()` chama `run() error`: `os.Exit` pularia o `Stop`.
-- [ ] Testes: `TestStartsWhenNothingAnswers`, `TestUsesRunningServer`, `TestPortTakenByAnotherServer`, `TestTwoAtOnce`,
-      `TestEnvHidesKeys`, `TestServerNeverReady`, `TestExplicitURLNeverStarts`.
-- [ ] À mão, com modelo falso: abrir duas, fechar a primeira, conversar na segunda e fechar. Nenhum processo sobra.
-
 ## Nomes pelo propósito
 
 Um commit por linha, só com `git mv` e referências, sem mudar comportamento.
@@ -107,7 +79,7 @@ Um commit por linha, só com `git mv` e referências, sem mudar comportamento.
 |---|---|---|
 | `src/tui-teste/` | `src/my-agent-tui/` | deixa de ser teste na fase 5; faz par com `my-agent-server` |
 | `bubble/` | `screen/` | desenha a tela; Bubble Tea é detalhe |
-| `bancada.mjs` | `playground.mjs` | abre a TUI com modelo falso para conferir à mão; perde o modo `real`, coberto pela tarefa 6 |
+| `bancada.mjs` | `playground.mjs` | abre a TUI com modelo falso para conferir à mão; perde o modo `real`, coberto pelo comando `my-agent` |
 | `modelo.mjs` | `fake-model.mjs` | é o modelo falso |
 | `prova.mjs`, `prova-api.mjs`, `prova-ws.mjs` | `e2e-engine.mjs`, `e2e-api.mjs`, `e2e-ws.mjs` | provam motor, rotas e `/ws` de ponta a ponta |
 | `real.mjs` | `my-agent.mjs` | é o comando `my-agent` da pessoa |

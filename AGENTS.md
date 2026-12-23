@@ -29,7 +29,8 @@ tela ↔ my-agent-server (Go) ↔ motor/entrada.mjs ↔ pi (npm)
 ## Regras do projeto
 
 - Não editar o pi. Não fazer fork. Estender só por extensão, SDK ou RPC.
-- Código novo em Go. TypeScript só na ponte com o pi.
+- A linguagem é a melhor para a tarefa, não a preferida da pessoa. Ela não gosta de TypeScript, e isso não é
+  motivo para evitá-lo. Hoje: Go no servidor e na política; TypeScript na ponte com o pi e onde ele for melhor.
 - Arquivo novo tem nome em inglês, que diz o que ele faz ([regra](CONTRIBUTING.md#nomes)).
 - Não criar projeto novo. Tudo entra neste repositório.
 - Não remover o Express antes de o servidor Go cobrir tudo.

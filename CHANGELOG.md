@@ -16,6 +16,12 @@ O que mudou em cada versão, uma linha por item. O porquê fica nas [ADRs](docs/
 - TUI em Go (protótipo): conversa, aprovação da leva inteira com seleção parcial e painel de código.
 - TUI em Go: responde as perguntas do modelo, com opções ou texto livre.
 - TUI em Go: plano de tarefas fixo acima do campo, com o motivo do bloqueio.
+- TUI em Go: liga o servidor ao abrir; várias telas, em pastas diferentes, usam o mesmo.
+- TUI em Go: abre mesmo sem modelo salvo, de preferência com um que não cobre por token.
+- TUI em Go: cada ferramenta mostra uma prévia do resultado; clique ou `Ctrl+O` abre a saída inteira.
+- TUI em Go: `read` diz quantas linhas leu e de quantas (`lines 1–80 of 288`).
+- Servidor Go: `GET /api/tools/{id}` devolve a saída inteira; no `/ws` continua indo um trecho.
+- Servidor Go: `-owned` encerra o servidor quando a última tela sai.
 - TUI: ferramentas em uma linha, com resultado no clique ou em Ctrl+O.
 - TUI: mensagem com várias linhas, `@` para arquivos, busca aproximada e resumo de colagem grande.
 - TUI: responde todas as perguntas do modelo, com texto livre.
@@ -32,6 +38,7 @@ O que mudou em cada versão, uma linha por item. O porquê fica nas [ADRs](docs/
 
 ### Alterado
 
+- `my-agent` abre a TUI em Go na pasta atual, sem argumentos, e o modelo já pode escrever e rodar comandos.
 - TUI em Go: toda em inglês, com os níveis de Thinking que cada modelo aceita.
 - TUI em Go: seletores, aprovação e perguntas usam a mesma janela ([ADR 0003](docs/adr/0003-componentes-da-tui.md)).
 - TUI em Go: `/effort` virou `/thinking`, `/revogar` virou `/revoke` e a opção `-modelo` virou `-model`.

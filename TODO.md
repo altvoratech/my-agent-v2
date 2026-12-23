@@ -28,13 +28,15 @@ O que falta fazer. Marque `[x]` ao terminar e apague o item no commit seguinte; 
 
 ### TUI em Go
 
-- [ ] Ligar o servidor ao abrir, depois do Enhancer ([desenho](docs/padronizacao.md#a-tui-liga-o-servidor)).
 - [ ] Lista de conversas e retomada.
 - [ ] `@` para arquivos.
 - [ ] Imagem colada e resumo de colagem grande.
 - [ ] Salvar o modelo e o Thinking escolhidos; temas.
 - [ ] Enhancer (depende da fase 2).
-- [ ] Tokens e contexto usado no rodapé.
+- [ ] Tokens, contexto usado e gasto da conversa no rodapé.
+- [ ] Comandos encadeados (`a; b && c`) separados em partes, com o tempo de cada uma.
+- [ ] Ao reabrir a conversa, `write` e `edit` longos ainda vêm cortados em 2 KB.
+- [ ] Motivo curto em cada ferramenta, escrito pelo modelo.
 - [ ] Tab colado vira 4 espaços; deveria continuar Tab.
 
 ### TUI atual

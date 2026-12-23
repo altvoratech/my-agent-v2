@@ -19,7 +19,7 @@ alguns não diziam o que o arquivo faz, como `bancada.mjs`.
    prazo de até três meses. Hoje a lista está vazia.
 5. **Nome de arquivo novo em inglês, dizendo o que ele faz** ([regra](../../CONTRIBUTING.md#nomes)). Os atuais só
    mudam depois do Express, para não misturar com o porte.
-6. **A TUI vai ligar o servidor**, ou usar o que já estiver aberto ([desenho](../padronizacao.md#a-tui-liga-o-servidor)).
+6. **A TUI vai ligar o servidor**, ou usar o que já estiver aberto ([como funciona](../../src/tui-teste/README.md)).
 
 ## Consequências
 
