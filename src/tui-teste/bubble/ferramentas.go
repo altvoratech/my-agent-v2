@@ -115,16 +115,24 @@ func (m *model) tester(list []chat.Message, put func(string, string)) {
 }
 
 // toolDetail é o cartão da ferramenta aberta: comando ou arquivo, depois resultado ou erro.
-func (m *model) toolDetail(t *chat.Tool, width int) string {
+// Com titled, o comando já está inteiro no título.
+func (m *model) toolDetail(t *chat.Tool, width int, titled bool) string {
 	var parts []string
 	add := func(lang, code string) {
-		rows := strings.Split(m.panel(lang, code, width), "\n")
+		first := 1
+		switch lang {
+		case "output", "matches", "error": // número aqui não quer dizer nada
+			first = 0
+		case t.Target:
+			first = max(1, t.From)
+		}
+		rows := strings.Split(m.panelFrom(lang, code, width, first), "\n")
 		if len(parts) > 0 { // um cartão só: a margem não se repete entre as partes
 			rows = rows[1:]
 		}
 		parts = append(parts, rows...)
 	}
-	if t.Command != "" {
+	if t.Command != "" && !titled {
 		add(command, t.Command)
 	}
 	if t.Preview != "" {
@@ -134,17 +142,117 @@ func (m *model) toolDetail(t *chat.Tool, width int) string {
 		return strings.Join(append(parts, dim.Width(width).Render(t.Detail())), "\n")
 	}
 	if t.Output != "" && t.Output != t.Error {
-		lang := "output"
+		lang, output := "output", t.Output
 		switch t.Name {
 		case "Read":
 			lang = t.Target
+			if at := strings.LastIndex(output, "\n\n["); at >= 0 && t.More > 0 { // recado do pi ao modelo; o título já diz
+				output = output[:at]
+			}
 		case "Grep":
 			lang = "matches"
 		}
-		add(lang, t.Output)
+		add(lang, strings.TrimRight(output, "\n"))
+		if why := t.Partial(); why != "" {
+			parts = append(parts, accent.Render(fit("… "+why, width)))
+		}
 	}
 	if t.Error != "" {
 		add("error", t.Error)
 	}
 	return strings.Join(parts, "\n")
+}
+
+// Como no pi: de um comando importa o fim; do resto, o começo.
+const (
+	tailLines = 5
+	headLines = 10
+)
+
+// preview é o que se vê de uma ferramenta sem abri-la; vazio se o título já diz tudo.
+func preview(t *chat.Tool, width int) string {
+	var shown []string
+	style, note, hidden := dim, "", 0
+	output, total := t.Output, t.Lines
+	if body, ok := strings.CutSuffix(output, t.Error); ok && t.Error != "" && strings.TrimSpace(body) != "" {
+		output = strings.TrimRight(body, "\n") // o motivo sai em vermelho, no fim
+		total -= strings.Count(t.Output[len(output):], "\n")
+	}
+	switch {
+	case t.Running:
+		return ""
+	case t.OK && (t.Name == "Read" || t.Name == "Grep" || t.Name == "Glob" || t.Name == "LS"):
+		return ""
+	case t.OK && t.Preview != "":
+		shown, hidden = head(t.Preview, headLines)
+		note = "more"
+	case t.Name == "Bash":
+		shown, hidden = tail(output, tailLines)
+		note = "earlier"
+	default:
+		shown, hidden = head(output, headLines)
+		note = "more"
+	}
+	if t.Cut || t.Lines > 0 && t.Preview == "" { // o trecho não sabe o total
+		hidden = max(0, total-len(shown))
+	}
+	if !t.OK && t.Output == t.Error {
+		style = red
+	}
+	var out []string
+	for _, line := range shown {
+		text := style.Render(fit(tabs(chat.Visible(line)), width))
+		if t.Lang == "diff" && t.OK {
+			_, text = highlight("diff", fit(tabs(line), width))
+			if !strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "-") {
+				text = dim.Render(text)
+			}
+		}
+		out = append(out, text)
+	}
+	if hidden > 0 {
+		word := "lines"
+		if hidden == 1 {
+			word = "line"
+		}
+		more := faded.Render(fit(fmt.Sprintf("… %d %s %s (click to expand)", hidden, note, word), width))
+		if note == "earlier" {
+			out = append([]string{more}, out...)
+		} else {
+			out = append(out, more)
+		}
+	}
+	if t.Error != "" && !t.Stopped && !strings.Contains(strings.Join(shown, "\n"), t.Error) {
+		out = append(out, red.Render(fit(plain(t.Error), width)))
+	}
+	for i := range out {
+		out[i] = faded.Render("│ ") + out[i]
+	}
+	return strings.Join(out, "\n")
+}
+
+// head devolve as primeiras n linhas e quantas ficaram depois.
+func head(s string, n int) ([]string, int) {
+	if s = strings.TrimRight(s, "\n"); s == "" {
+		return nil, 0
+	}
+	lines := strings.SplitN(s, "\n", n+1)
+	if len(lines) <= n {
+		return lines, 0
+	}
+	return lines[:n], strings.Count(lines[n], "\n") + 1
+}
+
+// tail devolve as últimas n linhas e quantas ficaram antes, sem separar a saída inteira.
+func tail(s string, n int) ([]string, int) {
+	if s = strings.TrimRight(s, "\n"); s == "" {
+		return nil, 0
+	}
+	at := len(s)
+	for range n {
+		if at = strings.LastIndexByte(s[:at], '\n'); at < 0 {
+			return strings.Split(s, "\n"), 0
+		}
+	}
+	return strings.Split(s[at+1:], "\n"), strings.Count(s[:at], "\n") + 1
 }

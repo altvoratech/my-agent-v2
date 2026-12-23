@@ -14,7 +14,7 @@ func TestPanelFidelity(t *testing.T) {
 	if got := tabs("a\tb\t界\tx\n\tz"); got != "a   b   界  x\n    z" {
 		t.Fatalf("tabs: %q", got)
 	}
-	out := renderPanel("go", "\n\tvar x = \"ab界🙌abcdefghij\"\n", 18, true)
+	out := renderPanel("go", "\n\tvar x = \"ab界🙌abcdefghij\"\n", 18, 1)
 	plain := xansi.Strip(out)
 	if lipgloss.Width(out) > 18 || !strings.Contains(plain, "↳") || !strings.Contains(plain, "2     var") || !strings.Contains(plain, "3 ") {
 		t.Fatal(plain)
@@ -35,28 +35,28 @@ func TestPanelFidelity(t *testing.T) {
 		}
 	}
 	m := model{}
-	got := m.toolDetail(&chat.Tool{Name: "Read", Target: "x.go", Output: "  var x = 1\x1b[2J"}, 40)
+	got := m.toolDetail(&chat.Tool{Name: "Read", Target: "x.go", Output: "  var x = 1\x1b[2J"}, 40, false)
 	if strings.Contains(got, "\x1b[2J") || !strings.Contains(xansi.Strip(got), "  var x = 1␛[2J") {
 		t.Fatal(got)
 	}
-	got = m.toolDetail(&chat.Tool{Output: "negada", Error: "negada"}, 40)
+	got = m.toolDetail(&chat.Tool{Output: "negada", Error: "negada"}, 40, false)
 	if strings.Count(got, "negada") != 1 {
 		t.Fatal(got)
 	}
 }
 
 func TestPanelPadding(t *testing.T) {
-	rows := strings.Split(xansi.Strip(renderPanel("go", "x := 1", 30, true)), "\n")
+	rows := strings.Split(xansi.Strip(renderPanel("go", "x := 1", 30, 1)), "\n")
 	if len(rows) != 4 || strings.TrimSpace(rows[0]+rows[3]) != "" || strings.TrimSpace(rows[1]) != "go" || !strings.HasPrefix(rows[2], "  x := 1  ") {
 		t.Errorf("%q", rows)
 	}
-	for _, row := range strings.Split(renderPanel("go", "x := 1", 30, true), "\n") {
+	for _, row := range strings.Split(renderPanel("go", "x := 1", 30, 1), "\n") {
 		if lipgloss.Width(row) != 30 || !strings.HasPrefix(row, codeBG) {
 			t.Errorf("o fundo não cobre a linha: %q", row)
 		}
 	}
 	// Um comando mostra $, sem o nome da linguagem.
-	rows = strings.Split(xansi.Strip(renderPanel(command, "npm test\nls", 30, true)), "\n")
+	rows = strings.Split(xansi.Strip(renderPanel(command, "npm test\nls", 30, 1)), "\n")
 	if len(rows) != 4 || !strings.HasPrefix(rows[1], "  $ npm test") || !strings.HasPrefix(rows[2], "    ls") {
 		t.Errorf("%q", rows)
 	}
@@ -80,7 +80,7 @@ func TestPanelWide(t *testing.T) {
 	} {
 		for _, width := range []int{20, 40, 120} {
 			for _, lang := range []string{"", command, "go"} {
-				out := renderPanel(lang, code, width, true)
+				out := renderPanel(lang, code, width, 1)
 				for _, row := range strings.Split(out, "\n") {
 					if lipgloss.Width(row) != width {
 						t.Fatalf("%s em %d (%s): linha de %d colunas: %q", name, width, lang, lipgloss.Width(row), xansi.Strip(row))
@@ -104,7 +104,11 @@ func FuzzRenderPanel(f *testing.F) {
 			return
 		}
 		width = 4 + max(width, -width-1)%200
-		out := renderPanel(lang, code, width, numbers)
+		first := 0
+		if numbers {
+			first = 1
+		}
+		out := renderPanel(lang, code, width, first)
 		for _, row := range strings.Split(out, "\n") {
 			if lipgloss.Width(row) > width {
 				t.Fatalf("linha de %d colunas em %d: %q", lipgloss.Width(row), width, row)
@@ -115,7 +119,7 @@ func FuzzRenderPanel(f *testing.F) {
 		}
 		// Texto simples sai inteiro, na mesma ordem.
 		if width >= 12 && !numbers && strings.IndexFunc(code, func(r rune) bool { return r < ' ' || r > '~' }) < 0 {
-			if got, want := unwrap(renderPanel("", code, width, false), false), strings.ReplaceAll(code, " ", ""); got != want {
+			if got, want := unwrap(renderPanel("", code, width, 0), false), strings.ReplaceAll(code, " ", ""); got != want {
 				t.Fatalf("%q virou %q", want, got)
 			}
 		}

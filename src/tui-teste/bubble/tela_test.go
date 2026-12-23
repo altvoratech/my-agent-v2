@@ -242,7 +242,7 @@ func TestScrollAndToggle(t *testing.T) {
 	for i := 0; i < 40; i++ {
 		s.press("pgup")
 	}
-	s.shows("Rode os testes", "+ 1 thought · 1 read · 2 commands · 1 failed · 1 blocked")
+	s.shows("Rode os testes", "− 1 thought · 1 read · 2 commands · 1 failed · 1 blocked")
 	clickOn := func(text string) {
 		t.Helper()
 		for y, line := range strings.Split(ansi.Strip(s.View().Content), "\n") {
@@ -253,6 +253,8 @@ func TestScrollAndToggle(t *testing.T) {
 		}
 		t.Fatalf("%q não está na tela", text)
 	}
+	clickOn("− 1 thought") // recolhe e abre
+	s.shows("+ 1 thought")
 	clickOn("+ 1 thought")
 	s.shows("− 1 thought", "+ thought", "go test ./... · 3.2s · failed", "rm -rf /", "blocked")
 	clickOn("+ thought")

@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"net/http"
@@ -26,6 +27,10 @@ type Tool struct {
 	Running, OK, Open, Stopped bool   // Stopped: parada pela pessoa, não é falha
 	Command, Denied            string // Denied: quem recusou, "user" ou "policy"
 	Ms                         int64
+	Lines, More                int  // linhas da saída inteira e, no Read, quantas do arquivo ficaram de fora
+	Cut                        bool // Output é só um trecho; Load busca o resto
+	From                       int  // Read: a primeira linha lida
+	load                       loading
 }
 
 type Message struct {
@@ -86,38 +91,79 @@ type Client struct {
 	Close          context.CancelFunc
 }
 
-// Open lê as opções da linha de comando, cria uma conversa e conecta.
-func Open(ctx context.Context) (*Client, error) {
-	base := flag.String("url", "http://localhost:3001", "my-agent-server address")
+// Starter liga o servidor para a pasta do projeto e devolve o endereço dele.
+type Starter func(ctx context.Context, dir string) (string, error)
+
+// Open lê as opções da linha de comando, cria uma conversa e conecta. Só chama start sem -url.
+func Open(ctx context.Context, start Starter) (*Client, error) {
+	base := flag.String("url", "", "use the my-agent-server at this address instead of starting one")
 	dir := flag.String("dir", ".", "project folder")
-	saved := savedChoice()
-	model := flag.String("model", saved.Model, "provider/model (default: the last one used in the TUI)")
+	model := flag.String("model", "", "provider/model (default: the last one used in the TUI)")
 	flag.Parse()
 	cwd, err := filepath.Abs(*dir)
 	if err != nil {
 		return nil, err
 	}
-	return Connect(ctx, *base, *model, saved.Effort, cwd)
+	if info, err := os.Stat(cwd); err != nil || !info.IsDir() {
+		return nil, fmt.Errorf("folder not found: %s", cwd)
+	}
+	if *base == "" {
+		if *base, err = start(ctx, cwd); err != nil {
+			return nil, err
+		}
+	}
+	saved := savedChoice()
+	if *model != "" {
+		return connect(ctx, *base, *model, saved.Effort, cwd, false)
+	}
+	return connect(ctx, *base, saved.Model, saved.Effort, cwd, true)
 }
 
-// Connect cria uma conversa no servidor e passa a ouvi-la.
+// Connect cria uma conversa no servidor, com este modelo, e passa a ouvi-la.
 func Connect(ctx context.Context, base, model, effort, dir string) (*Client, error) {
+	return connect(ctx, base, model, effort, dir, false)
+}
+
+// connect troca o modelo que falta por outro só quando a pessoa não o pediu agora.
+func connect(ctx context.Context, base, model, effort, dir string, replace bool) (*Client, error) {
 	var list struct {
 		Models []Model
 	}
 	if err := call(ctx, "GET", base+"/api/models", &list); err != nil {
 		return nil, fmt.Errorf("my-agent-server did not respond at %s: %w", base, err)
 	}
+	if len(list.Models) == 0 {
+		return nil, errors.New("no models available; sign in first, for example: my-agent login openai-codex")
+	}
 	known := []string{}
 	for _, m := range list.Models {
 		known = append(known, m.Value)
 	}
-	if !contains(known, model) {
-		return nil, fmt.Errorf("choose a model with -model:\n  %s", strings.Join(known, "\n  "))
-	}
 	c := &Client{base: base, models: list.Models, Model: model, Dir: dir}
-	c.warn = c.setEffort(effort)
+	if !contains(known, model) {
+		if !replace {
+			return nil, fmt.Errorf("choose a model with -model:\n  %s", strings.Join(known, "\n  "))
+		}
+		c.Model = c.fallback()
+		c.warn = "Using " + c.current().name() + ". Change it with /model"
+		if model != "" {
+			c.warn = model + " is not available. " + c.warn
+		}
+	}
+	if warn := c.setEffort(effort); c.warn == "" {
+		c.warn = warn
+	}
 	return c, c.start(ctx)
+}
+
+// fallback é o primeiro modelo que não cobra por token; se todos cobram, o primeiro.
+func (c *Client) fallback() string {
+	for _, m := range c.models {
+		if m.Billing == "" {
+			return m.Value
+		}
+	}
+	return c.models[0].Value
 }
 
 func (c *Client) start(ctx context.Context) error {
@@ -244,6 +290,8 @@ func (c *Client) write(raw []byte) error {
 func (c *Client) Apply(s *State, raw []byte) {
 	var e struct {
 		Type, ChatID, ID, Text, Content, ToolName, ToolID, Tool, Error, Output, Billing, Command string
+		Lines, More                                                                              int
+		Cut                                                                                      bool
 		Code, Denied                                                                             string
 		Args                                                                                     []string
 		Attempt, Max                                                                             int
@@ -260,6 +308,8 @@ func (c *Client) Apply(s *State, raw []byte) {
 			Input                       map[string]any
 			OK, Running                 bool
 			Ms                          int64
+			Lines, More                 int
+			Cut                         bool
 		}
 	}
 	if json.Unmarshal(raw, &e) != nil || e.ChatID != "" && e.ChatID != c.ID {
@@ -285,7 +335,8 @@ func (c *Client) Apply(s *State, raw []byte) {
 			}
 			if t, ok := e.Tools[m.ID]; ok {
 				x.Tool = c.tool(t.Name, t.Input)
-				x.Tool.Output, x.Tool.Error, x.Tool.OK, x.Tool.Running, x.Tool.Ms, x.Tool.Open, x.Tool.Denied = t.Output, t.Error, t.OK, t.Running, t.Ms, s.Tools, t.Denied
+				x.Tool.Output, x.Tool.Error, x.Tool.OK, x.Tool.Running, x.Tool.Ms, x.Tool.Open, x.Tool.Denied = english(t.Output), t.Error, t.OK, t.Running, t.Ms, s.Tools, t.Denied
+				x.Tool.Lines, x.Tool.More, x.Tool.Cut = t.Lines, t.More, t.Cut
 			}
 			if m.Role == "user" && m.Content == s.saying {
 				if s.had--; s.had < 0 { // esta é a nova: chegou
@@ -342,7 +393,8 @@ func (c *Client) Apply(s *State, raw []byte) {
 		s.Messages = append(s.Messages, Message{ID: e.ToolID, Role: "tool", Tool: t})
 	case "tool_result":
 		if m := s.find(e.ToolID); m != nil && m.Tool != nil {
-			m.Tool.Running, m.Tool.OK, m.Tool.Ms, m.Tool.Error, m.Tool.Output, m.Tool.Denied = false, e.OK, e.Ms, e.Error, e.Output, e.Denied
+			m.Tool.Running, m.Tool.OK, m.Tool.Ms, m.Tool.Error, m.Tool.Output, m.Tool.Denied = false, e.OK, e.Ms, e.Error, english(e.Output), e.Denied
+			m.Tool.Lines, m.Tool.More, m.Tool.Cut = e.Lines, e.More, e.Cut
 			m.Tool.Stopped = !e.OK && s.stopping
 		}
 	case "approval_request":
@@ -465,6 +517,9 @@ func (t *Tool) Detail() string {
 func (s *State) Toggle(id string) {
 	if m := s.find(id); m != nil && m.Tool != nil {
 		m.Tool.Open = !m.Tool.Open
+		if m.Tool.load == failed { // abrir de novo tenta de novo
+			m.Tool.load = idle
+		}
 		return
 	}
 	if s.open == nil {
@@ -475,6 +530,9 @@ func (s *State) Toggle(id string) {
 
 // Opened diz se um grupo ou raciocínio está aberto.
 func (s *State) Opened(id string) bool { return s.open[id] != s.Tools }
+
+// Folded diz se a pessoa recolheu um grupo de ferramentas; eles nascem abertos.
+func (s *State) Folded(id string) bool { return s.open[id] }
 
 // Doing diz o que está acontecendo agora.
 func (s *State) Doing() string {

@@ -14,10 +14,10 @@ my-agent  projeto
 === 80x24
 my-agent  projeto
 ────────────────────────────────────────────────────────────────────────────────
-┃ Rode os testes
-┃
-
-  + 1 thought · 1 read · 2 commands · 1 failed · 1 blocked
+      │ FAIL x
+      │ exit status 1
+    ✗ $ rm -rf / · blocked
+      │ Bloqueado
 
   Falhou um teste:
 
@@ -40,10 +40,15 @@ my-agent  projeto
 my-agent  projeto
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ┃
-┃ Rode os testes
-┃
 
-  + 1 thought · 1 read · 2 commands · 1 failed · 1 blocked
+  − 1 thought · 1 read · 2 commands · 1 failed · 1 blocked
+    + thought
+    + Read /p/go.mod
+    ✗ $ go test ./... · 3.2s · failed
+      │ FAIL x
+      │ exit status 1
+    ✗ $ rm -rf / · blocked
+      │ Bloqueado
 
   Falhou um teste:
 
@@ -56,11 +61,6 @@ my-agent  projeto
 
   • corrigir o valor
   • rodar de novo
-
-
-
-
-
 
 ┃
 ┃ Message · Ctrl+J for a new line
@@ -74,7 +74,14 @@ my-agent  projeto
 ┃ Rode os testes
 ┃
 
-  + 1 thought · 1 read · 2 commands · 1 failed · 1 blocked
+  − 1 thought · 1 read · 2 commands · 1 failed · 1 blocked
+    + thought
+    + Read /p/go.mod
+    ✗ $ go test ./... · 3.2s · failed
+      │ FAIL x
+      │ exit status 1
+    ✗ $ rm -rf / · blocked
+      │ Bloqueado
 
   Falhou um teste:
 
@@ -87,13 +94,6 @@ my-agent  projeto
 
   • corrigir o valor
   • rodar de novo
-
-
-
-
-
-
-
 
 
 

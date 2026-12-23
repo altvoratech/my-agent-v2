@@ -1,7 +1,8 @@
 # Protótipo da TUI em Go
 
 Tela de conversa com Bubble Tea, sobre o [my-agent-server](../my-agent-server/README.md). É a base da TUI
-definitiva, a última fase do [porte](../../docs/porte-go.md). Ainda não substitui a `tui/`.
+definitiva, a última fase do [porte](../../docs/porte-go.md). O comando `my-agent` já a abre; a `tui/` continua em
+`npm run tui`.
 
 Precisa do servidor compilado e do que ele pede (o pi e o `ciel-policy`).
 
@@ -9,11 +10,15 @@ Precisa do servidor compilado e do que ele pede (o pi e o `ciel-policy`).
     node bancada.mjs bubble          # modelo falso; tente markdown, comando, pergunte e /
     node bancada.mjs bubble real [pasta]   # modelo de verdade, com o seu login; só lê e pergunta
 
+Sem `-url`, ela procura o servidor na porta 3001 e, se não houver, liga um. Se a porta for de outro programa, usa uma
+livre. O servidor fica enquanto houver uma tela aberta. Opções: `-dir`, `-model`, `-port`, `-server` e `-url`.
+
 Com `MY_AGENT_TOOLS=read,write,bash,ask_question` na frente, o modo `real` também escreve e roda comandos: dentro da
 pasta ele escreve sem perguntar, então use uma pasta de teste. As conversas são descartadas ao sair, mas
 a sessão do pi fica em `~/.my-agent/sessions`.
 
 - `chat/`: conversa com o servidor, estado e comandos `/`. Não conhece a tela.
+- `launch/`: liga o servidor ou acha o que já está aberto. Só `bubble/` o usa.
 - `bubble/`: a tela. Bubble Tea v2, com Bubbles, Lip Gloss, Glamour e Chroma. Toda janela sai de `janela.go`, e as
   cores, de `tema.go` ([ADR 0003](../../docs/adr/0003-componentes-da-tui.md)).
 
@@ -31,7 +36,8 @@ A interface é em inglês; o que o modelo e a pessoa escrevem fica como está.
 - **Perguntas do modelo:** uma por vez, com opções ou texto livre; `Esc` pula. As respostas saem juntas no fim.
 - **Modelos e Thinking:** `/model` e `/thinking` mostram o que a API informa. Modelo sem níveis não mostra Thinking.
 - **Plano de tarefas:** fixo acima do campo; o clique mostra tudo.
-- **Resumo do que ele fez:** `+ 2 commands · 1 read`; o clique abre, `Ctrl+O` abre tudo.
+- **Ferramentas:** cada uma com uma prévia, as 5 últimas linhas de um comando ou as 10 primeiras de um arquivo
+  escrito. O clique abre a saída inteira; `Ctrl+O` abre todas. Clicar em `− 2 commands · 1 read` recolhe o grupo.
 - **Código em painel próprio:** `↳` indica continuação visual; `Ctrl+L` liga e desliga os números.
 - **Parar:** `Esc` duas vezes, `Ctrl+C`, ou escrever `stop`.
 - **Reconexão:** se o servidor cair, avisa e volta sozinha; mensagem que não chegou volta para o campo.

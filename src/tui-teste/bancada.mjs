@@ -1,11 +1,13 @@
 // node bancada.mjs bubble               modelo falso, perfil temporário, nada sai daqui
 // node bancada.mjs bubble real [pasta]   modelo de verdade, com o seu login (gasta da sua conta)
+// node bancada.mjs pi [real [pasta]]     o mesmo, com a TUI do pi (../../tui-teste)
 import { spawn } from "node:child_process"; import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http"; import { homedir, tmpdir } from "node:os"; import { join, resolve } from "node:path";
-const [qual, real, pasta = "."] = process.argv.slice(2), AQUI = import.meta.dirname, bin = join(AQUI, "bin", qual ?? "");
-if (qual !== "bubble") { console.log("node bancada.mjs bubble [real [pasta]]"); process.exit(1); }
+const [qual, real, pasta = "."] = process.argv.slice(2), AQUI = import.meta.dirname, pi = qual === "pi";
+const bin = pi ? process.execPath : join(AQUI, "bin", qual ?? ""), antes = pi ? [join(AQUI, "../../tui-teste/app/main.ts")] : [];
+if (qual !== "bubble" && !pi) { console.log("node bancada.mjs bubble|pi [real [pasta]]"); process.exit(1); }
 let tela;
-const abre = (args, pasta) => new Promise(r => { tela = spawn(bin, args, { cwd: pasta, stdio: "inherit" }).on("exit", r); });
+const abre = (args, pasta) => new Promise(r => { tela = spawn(bin, [...antes, ...args], { cwd: pasta, stdio: "inherit" }).on("exit", r); });
 if (real) {
   const D = resolve(pasta), PERFIL = join(homedir(), ".my-agent");
   if (!existsSync(D)) { console.log("Pasta não encontrada: " + D); process.exit(1); }

@@ -23,12 +23,18 @@ var fence = regexp.MustCompile("^(\\s*)(`{3,}|~{3,})\\s*([\\w+#.-]*)[^`]*$")
 
 // panel mostra código em um bloco próprio: fundo, linguagem no alto, cores, e linha comprida
 // quebrada em vez de cortada. lang também pode ser um nome de arquivo.
-func (m *model) panel(lang, code string, width int) string {
-	key := panelKey{lang, code, width, m.hideNumbers}
+func (m *model) panel(lang, code string, width int) string { return m.panelFrom(lang, code, width, 1) }
+
+// panelFrom numera a partir de first; 0 é sem números.
+func (m *model) panelFrom(lang, code string, width, first int) string {
+	if m.hideNumbers {
+		first = 0
+	}
+	key := panelKey{lang, code, width, first}
 	if hit, ok := m.panels[key]; ok {
 		return hit
 	}
-	out := renderPanel(lang, code, width, !m.hideNumbers)
+	out := renderPanel(lang, code, width, first)
 	// Limita também o que fica retido de respostas ainda chegando.
 	cost := len(code) + len(lang) + len(out)
 	if cost <= 512<<10 {
@@ -43,9 +49,8 @@ func (m *model) panel(lang, code string, width int) string {
 }
 
 type panelKey struct {
-	lang, code  string
-	width       int
-	hideNumbers bool
+	lang, code   string
+	width, first int
 }
 
 func tabs(s string) string {
@@ -113,12 +118,12 @@ func highlight(lang, code string) (string, string) {
 var sgr = regexp.MustCompile("\x1b\\[[0-9;]*m")
 var restoreBG = strings.NewReplacer("\x1b[0m", "\x1b[0m"+codeBG, "\x1b[m", "\x1b[m"+codeBG)
 
-func renderPanel(lang, code string, width int, numbers bool) string {
+func renderPanel(lang, code string, width, first int) string {
 	width = max(1, width)
 	name, painted := highlight(chat.Visible(lang), tabs(chat.Visible(code)))
 	raw := strings.Split(painted, "\n")
-	digits := len(strconv.Itoa(len(raw)))
-	numbered := numbers && lang != command && len(raw) > 1 && width >= digits+14
+	digits := len(strconv.Itoa(first + len(raw) - 1))
+	numbered := first > 0 && lang != command && len(raw) > 1 && width >= digits+14
 	pad := 2 // margem dos dois lados
 	if width < 12 {
 		pad = 0
@@ -155,7 +160,7 @@ func renderPanel(lang, code string, width int, numbers bool) string {
 			case j > 0:
 				label = "↳"
 			case numbered:
-				label = strconv.Itoa(i + 1)
+				label = strconv.Itoa(first + i)
 			case lang == command && i == 0:
 				label = command
 			}

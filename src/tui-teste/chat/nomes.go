@@ -47,7 +47,8 @@ func (c *Client) tool(name string, in map[string]any) *Tool {
 	case "Read":
 		from, _ := in["offset"].(float64)
 		limit, _ := in["limit"].(float64)
-		if from = max(from, 1); limit > 0 {
+		from = max(from, 1)
+		if t.From = int(from); limit > 0 {
 			t.Meta = fmt.Sprintf("lines %.0f–%.0f", from, from+limit-1)
 		} else if from > 1 {
 			t.Meta = fmt.Sprintf("from line %.0f", from)
@@ -78,8 +79,20 @@ func (t *Tool) Trouble() string {
 // Info é o que vem depois do alvo: detalhe, tempo e problema.
 func (t *Tool) Info() string {
 	parts := []string{}
-	if t.Meta != "" {
-		parts = append(parts, t.Meta)
+	meta := t.Meta
+	if t.OK && t.Lines > 0 {
+		switch t.Name {
+		case "Read":
+			meta = count(t.Lines, "line", "lines")
+			if last := t.From + t.Lines - 1; t.From > 1 || t.More > 0 {
+				meta = fmt.Sprintf("lines %d–%d of %d", t.From, last, last+t.More)
+			}
+		case "Grep", "Glob", "LS":
+			meta = count(t.Lines, "line", "lines")
+		}
+	}
+	if meta != "" {
+		parts = append(parts, meta)
 	}
 	if t.Ms >= 1000 {
 		parts = append(parts, Duration(time.Duration(t.Ms)*time.Millisecond))

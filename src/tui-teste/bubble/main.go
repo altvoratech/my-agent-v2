@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -21,6 +22,7 @@ import (
 	xansi "github.com/charmbracelet/x/ansi"
 
 	"tui-teste/chat"
+	"tui-teste/launch"
 )
 
 type (
@@ -359,6 +361,7 @@ func (m *model) layout() {
 		m.input.MaxHeight = size
 		m.input.SetWidth(max(1, m.width-3)) // refaz a altura do campo
 	}
+	m.chat.Load(&m.state)
 	bottom := m.view.AtBottom()
 	m.view.SetWidth(m.width)
 	m.view.SetHeight(max(1, m.height-lipgloss.Height(m.header())-lipgloss.Height(m.footer())))
@@ -425,14 +428,14 @@ func (m *model) messages() string {
 	return strings.Join(out, "\n")
 }
 
-// group mostra uma sequência de ferramentas e raciocínios. Uma só aparece direto; várias viram
-// um resumo, e o que está rodando fica sempre à vista.
+// group mostra uma sequência de ferramentas e raciocínios. Uma só aparece direto; várias vêm sob
+// um resumo, que recolhe todas. O que está rodando fica sempre à vista.
 func (m *model) group(id string, list []chat.Message, live bool, put func(string, string)) {
 	if len(list) == 1 {
 		m.step(list[0], 2, put)
 		return
 	}
-	open := m.state.Opened(id)
+	open := !m.state.Folded(id)
 	mark := map[bool]string{true: "− ", false: "+ "}[open]
 	put(dim.PaddingLeft(2).Render(xansi.Truncate(mark+chat.Summary(list), m.width-2, "…")), id)
 	for _, x := range list {
@@ -477,9 +480,12 @@ func (m *model) step(x chat.Message, left int, put func(string, string)) {
 	name := xansi.Truncate(t.Target, max(8, room-lipgloss.Width(mark+t.Verb+info)-2), "…") // o detalhe nunca é cortado
 	put(pad.Render(color.Render(mark)+" "+dim.Render(t.Verb)+" "+white.Render(name)+note.Render(info)), x.ID)
 	if !t.Open {
+		if text := preview(t, max(1, room-4)); text != "" {
+			put(inside.Render(text), x.ID)
+		}
 		return
 	}
-	put(inside.Render(m.toolDetail(t, max(1, room-2))), "")
+	put(inside.Render(m.toolDetail(t, max(1, room-2), name == t.Command)), "")
 }
 
 func (m *model) header() string {
@@ -611,10 +617,35 @@ func newModel(c *chat.Client) model {
 }
 
 func main() {
-	c, err := chat.Open(context.Background())
-	if err != nil {
+	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
+	}
+}
+
+// run existe para o servidor ser solto em todo caminho de saída; os.Exit pularia o defer.
+func run() error {
+	// O padrão parte deste binário, nunca da pasta do projeto aberto.
+	exe, _ := os.Executable()                                // vazio só muda o erro: o servidor não é achado
+	if real, err := filepath.EvalSymlinks(exe); err == nil { // o comando pode ser um link
+		exe = real
+	}
+	bin := flag.String("server", filepath.Join(filepath.Dir(exe), "..", "..", "my-agent-server", "bin", "my-agent-server"), "my-agent-server program to start")
+	port := flag.Uint("port", 3001, "port shared by every open my-agent")
+	var held *launch.Server
+	c, err := chat.Open(context.Background(), func(ctx context.Context, dir string) (string, error) {
+		s, err := launch.Start(ctx, *bin, fmt.Sprintf("127.0.0.1:%d", *port), dir)
+		if err != nil {
+			return "", err
+		}
+		held = s
+		return s.URL, nil
+	})
+	if held != nil {
+		defer held.Stop()
+	}
+	if err != nil {
+		return err
 	}
 	defer c.Close()
 	// Mouse andando não muda nada nesta tela; sem isto, cada passo a redesenharia.
@@ -624,8 +655,6 @@ func main() {
 		}
 		return msg
 	})
-	if _, err := tea.NewProgram(newModel(c), still).Run(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	_, err = tea.NewProgram(newModel(c), still).Run()
+	return err
 }

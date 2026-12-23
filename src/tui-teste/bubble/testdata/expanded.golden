@@ -39,12 +39,12 @@ my-agent  projeto
 === 110x30
 my-agent  projeto
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+        FAIL x
+
         error
         exit status 1
 
     ✗ $ rm -rf / · blocked
-
-        $ rm -rf /
 
         error
         Bloqueado
@@ -84,8 +84,6 @@ my-agent  projeto
 
     ✗ $ go test ./... · 3.2s · failed
 
-        $ go test ./...
-
         output
         FAIL x
 
@@ -93,8 +91,6 @@ my-agent  projeto
         exit status 1
 
     ✗ $ rm -rf / · blocked
-
-        $ rm -rf /
 
         error
         Bloqueado
@@ -111,6 +107,10 @@ my-agent  projeto
 
   • corrigir o valor
   • rodar de novo
+
+
+
+
 
 
 ┃
